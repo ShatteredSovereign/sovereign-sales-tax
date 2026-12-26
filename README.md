@@ -1,2 +1,107 @@
 # sovereign-sales-tax
-Local-first multi-state and Louisiana parish sales and use tax engine for Sovereign Suite
+
+[![CI](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](https://nodejs.org/)
+[![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
+
+Standalone local-first multi-state and Louisiana parish sales & use tax engine for Sovereign Suite. Built with Grok Build.
+
+Zero runtime dependencies. Integer-cent money math. No telemetry and no background phone-home.
+
+## What it does
+
+- Offline versioned rate tables for all 50 states + DC, including the 0% states (AK, DE, MT, NH, OR).
+- First-class Louisiana: 5.00% state rate effective 2025-01-01 (Act 11 of 2024 3rd Extraordinary Session), all 64 parishes, Parish E-File domicile codes, and custom municipal/special-district overrides.
+- Economic nexus monitor with rolling 12-month and calendar-year windows. Status is `SAFE`, `APPROACHING` (>= 80%), or `TRIGGERED` (>= 100%).
+- Exemption / resale certificate vault keyed by `clientId`. Missing or expired certificates block exempt treatment on the transaction date.
+- Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including consumer use tax and timely-filing vendor compensation.
+- Balanced integer-cent GL remittance journal (`sovereign.accounting.aje.v1`) for `sovereign-accounting`.
+- Idempotent year-over-year client rollover and a SHA-256 client-binder archive (`sovereign.sales-tax.client-archive.v1`).
+
+This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.
+
+## Install
+
+Requires Node.js 22.12 or newer.
+
+```sh
+git clone https://github.com/ShatteredSovereign/sovereign-sales-tax.git
+cd sovereign-sales-tax
+npm ci
+npm run build
+npx sst --help
+```
+
+## CLI
+
+```sh
+sst init --dir ./sales-tax --client-id ACME --name "Acme LLC" --year 2026
+sst rate --state LA --parish calcasieu --date 2026-06-15 --json
+sst calc --amount-cents 10000 --state LA --parish orleans --date 2026-06-15 --json
+sst cert-add --dir ./sales-tax --client-id ACME --customer CUST --number RS-1 --state LA --reason RESALE --issued 2026-01-01 --expires 2026-12-31
+sst nexus --dir ./sales-tax --client-id ACME --as-of 2026-06-30 --window rolling-12 --json
+sst return-prep --dir ./sales-tax --client-id ACME --year 2026 --period 1 --frequency monthly --state LA --sales sales.json --purchases purchases.json
+sst export-gl --dir ./sales-tax --client-id ACME --year 2026 --period 1 --frequency monthly --state LA
+sst rollover --dir ./sales-tax --client-id ACME --from-year 2026 --to-year 2027
+sst export-client-archive --dir ./sales-tax --client-id ACME --out acme-2026.json
+sst check-update --json
+```
+
+Unknown flags and unknown commands exit 2 with a stderr error.
+
+`check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry and installs nothing.
+
+## Money math
+
+Amounts are integer cents. Rates are integer parts-per-million (`50_000` ppm = 5.00%). Tax is computed with BigInt arithmetic and either half-up or half-even rounding. Combined Louisiana tax is the sum of independently rounded state and local components.
+
+Example: `$100.00` in unincorporated Calcasieu Parish on 2026-06-15:
+
+- State 5.00% → 500 cents
+- Local 5.75% → 575 cents
+- Combined → 1,075 cents
+
+## Louisiana vendor compensation
+
+For timely filed state returns, vendor compensation is 0.84% of state tax due (the effective equivalent of 1.05% of the 4% statutory base inside the 5.00% rate), capped at $750 per month. See La. R.S. 47:306(A)(3) and LDR RIB 25-006.
+
+## Library
+
+```ts
+import { computeLineTaxCents, evaluateNexus, prepareReturn } from 'sovereign-sales-tax';
+
+const tax = computeLineTaxCents({
+  amountCents: 10_000,
+  state: 'LA',
+  parish: 'calcasieu',
+  date: '2026-06-15',
+});
+```
+
+## Rate sources and limits
+
+- State baseline rates: state revenue department published general rates and the 2026 Tax Foundation state rate table.
+- Louisiana state rate: LDR, 5.00% effective 2025-01-01.
+- Louisiana parish local rates: LATA city-to-parish tables and Parish E-File / Remote Sellers domicile codes, compiled for the parishwide or unincorporated baseline. City, ward, hospital-district, and EDD rates inside a parish often differ. Supply `--domicile` or a custom override for those jurisdictions.
+- Cameron Parish is carried at 0% local because LATA publishes no parish rate table; confirm with the parish before collecting.
+- Alaska local ARSSTC rates, home-rule city rates, and product taxability matrices are outside the v0.1.0 baseline.
+- Nexus thresholds follow the Sales Tax Institute chart as of 2026-08-01. Louisiana is $100,000 only.
+
+Always verify against the current official publications before filing.
+
+## Development
+
+```sh
+npm ci
+npm run typecheck
+npm run test
+npm run build
+npm run verify
+```
+
+CI runs on Ubuntu, macOS, and Windows with Node 22.
+
+## License
+
+MIT. Copyright (c) 2026 Infinite Systems LLC (Tyler Tolbert).
