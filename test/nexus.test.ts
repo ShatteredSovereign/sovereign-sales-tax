@@ -23,7 +23,7 @@ describe('economic nexus monitor', () => {
       '2026-06-30',
       'calendar-year',
     );
-    assert.equal(approaching.status, 'APPROACHING');
+    assert.equal(approaching.status, 'APPROACHING_NEXUS');
     assert.equal(approaching.salesCents, 8_000_000);
     assert.equal(approaching.salesRatioBps, 8_000);
 
@@ -33,7 +33,7 @@ describe('economic nexus monitor', () => {
       '2026-06-30',
       'calendar-year',
     );
-    assert.equal(triggered.status, 'TRIGGERED');
+    assert.equal(triggered.status, 'NEXUS_TRIGGERED');
     assert.equal(triggered.transactionCount, 1);
   });
 
@@ -44,7 +44,7 @@ describe('economic nexus monitor', () => {
       amountCents: 100,
     }));
     const ga = evaluateNexusState(sales, 'GA', '2026-06-30', 'rolling-12');
-    assert.equal(ga.status, 'TRIGGERED');
+    assert.equal(ga.status, 'NEXUS_TRIGGERED');
     assert.equal(ga.transactionCount, 200);
 
     const old = evaluateNexusState(

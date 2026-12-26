@@ -6,11 +6,13 @@
  */
 import { TABLE_VERSION } from '../version.ts';
 import type { LouisianaDomicileRecord, LouisianaParishRecord } from './types.ts';
+import { openVersion } from './versions.ts';
 
 const SRC = 'LATA city-to-parish rate tables; Louisiana Remote Sellers / Parish E-File domicile codes; LDR state rate 5.00% effective 2025-01-01';
+const LOCAL_FROM = '2018-07-01';
 
 function d(code: string, name: string, localRatePpm: number, kind: LouisianaDomicileRecord['kind']): LouisianaDomicileRecord {
-  return { domicileCode: code, name, localRatePpm, kind };
+  return { domicileCode: code, name, localRatePpm, kind, versions: [openVersion(localRatePpm, LOCAL_FROM)] };
 }
 
 interface ParishSeed {
@@ -37,7 +39,10 @@ function p(seed: ParishSeed): LouisianaParishRecord {
     localRatePpm: seed.localRatePpm,
     tableVersion: TABLE_VERSION,
     effectiveDate: seed.effectiveDate,
+    effectiveFrom: seed.effectiveDate,
+    effectiveTo: null,
     source: SRC,
+    versions: [openVersion(seed.localRatePpm, LOCAL_FROM)],
     domiciles,
   };
 }
@@ -211,8 +216,8 @@ export const LOUISIANA_PARISHES: readonly LouisianaParishRecord[] = [
     defaultDomicileCode: '1700',
     defaultDomicileName: 'East Baton Rouge Parish',
     localRatePpm: 55000,
-    effectiveDate: '2026-07-01',
-    extra: [d('1700', 'East Baton Rouge Parish', 55000, 'parish'), d('1701', 'City of Baton Rouge EBRP School District', 55000, 'municipal'), d('1712', 'City of St George/EBR School Dist', 55000, 'municipal')],
+    effectiveDate: '2025-01-01',
+    extra: [d('1700', 'East Baton Rouge Parish', 55000, 'parish'), d('1701', 'City of Baton Rouge EBRP School District', 55000, 'municipal'), d('1702', 'City of Baker Baker School District', 60000, 'municipal'), d('1707', 'City of Baker EBRP School District', 60000, 'municipal'), d('1712', 'City of St George/EBR School Dist', 55000, 'municipal')],
   }),
   p({
     parishCode: '18',
@@ -322,7 +327,7 @@ export const LOUISIANA_PARISHES: readonly LouisianaParishRecord[] = [
     defaultDomicileName: 'Unincorporated Parish of Lafayette',
     localRatePpm: 40000,
     effectiveDate: '2025-10-01',
-    extra: [d('2800', 'Unincorporated Parish of Lafayette', 40000, 'parish'), d('2801', 'City of Lafayette', 40000, 'municipal'), d('2804', 'Town of Youngsville', 55000, 'municipal')],
+    extra: [d('2800', 'Unincorporated Parish of Lafayette', 40000, 'parish'), d('2801', 'City of Lafayette', 40000, 'municipal'), d('2804', 'Town of Youngsville', 55000, 'municipal'), d('2815', 'Downtown Lafayette EDD', 50000, 'special-district')],
   }),
   p({
     parishCode: '29',

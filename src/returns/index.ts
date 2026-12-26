@@ -2,5 +2,12 @@
 export { prepareReturn } from './prepare.ts';
 export type { PrepareReturnInput } from './prepare.ts';
 export { toParishEfileWorksheet, worksheetToCsv, worksheetToMarkdown } from './worksheets.ts';
-export { computeVendorCompensation, LA_STATE_VENDOR_COMP, monthsForFrequency } from './vendor-comp.ts';
+export {
+  computeVendorCompensation,
+  computeVendorCompensationByMonth,
+  LA_STATE_VENDOR_COMP,
+  monthsForFrequency,
+} from './vendor-comp.ts';
+export { allocateUseTaxCredit, useTaxForPurchase } from './use-tax.ts';
+export { computeDelinquentPenaltyCents, penaltyPeriods, resolveDaysLate } from './penalty.ts';
 export type { ReturnWorksheet } from './types.ts';

@@ -16,8 +16,12 @@ export function worksheetToMarkdown(ws: ReturnWorksheet): string {
     `- State tax: ${formatCents(ws.stateTaxCents)}`,
     `- Local tax: ${formatCents(ws.localTaxCents)}`,
     `- Use tax: ${formatCents(ws.useTaxCents)}`,
+    `- State use tax: ${formatCents(ws.stateUseTaxCents)}`,
+    `- Local use tax: ${formatCents(ws.localUseTaxCents)}`,
     `- Vendor compensation: ${formatCents(ws.vendorCompensationCents)}`,
+    `- Penalty: ${formatCents(ws.penaltyCents)}`,
     `- Net due: ${formatCents(ws.netDueCents)}`,
+    `- Local net due: ${formatCents(ws.localNetDueCents)}`,
     '',
   ];
   if (ws.parishSchedule.length > 0) {
@@ -39,8 +43,12 @@ export function worksheetToCsv(ws: ReturnWorksheet): string {
     ['taxableSalesCents', String(ws.taxableSalesCents)],
     ['taxCollectedCents', String(ws.taxCollectedCents)],
     ['useTaxCents', String(ws.useTaxCents)],
+    ['stateUseTaxCents', String(ws.stateUseTaxCents)],
+    ['localUseTaxCents', String(ws.localUseTaxCents)],
     ['vendorCompensationCents', String(ws.vendorCompensationCents)],
+    ['penaltyCents', String(ws.penaltyCents)],
     ['netDueCents', String(ws.netDueCents)],
+    ['localNetDueCents', String(ws.localNetDueCents)],
   ];
   return encodeCsv(rows);
 }

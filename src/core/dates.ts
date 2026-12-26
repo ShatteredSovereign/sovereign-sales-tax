@@ -55,3 +55,18 @@ export function calendarYearStart(asOf: string): string {
 export function dateInRange(date: string, start: string, end: string): boolean {
   return compareIsoDate(date, start) >= 0 && compareIsoDate(date, end) <= 0;
 }
+
+/** Whole calendar days from start to end (end - start). Negative when end is earlier. */
+export function daysBetween(start: string, end: string): number {
+  assertIsoDate(start, 'start');
+  assertIsoDate(end, 'end');
+  const a = Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)) - 1, Number(start.slice(8, 10)));
+  const b = Date.UTC(Number(end.slice(0, 4)), Number(end.slice(5, 7)) - 1, Number(end.slice(8, 10)));
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Returns YYYY-MM for an ISO date. */
+export function calendarMonthKey(date: string): string {
+  assertIsoDate(date, 'date');
+  return date.slice(0, 7);
+}

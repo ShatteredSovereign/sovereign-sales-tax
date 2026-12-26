@@ -14,7 +14,7 @@ Commands:
   calc                     Compute line tax in integer cents
   nexus                    Evaluate economic nexus
   cert-add                 Add a resale/exemption certificate
-  return-prep              Prepare a period return worksheet
+  return-prep              Prepare a period return worksheet (--timely false|--late)
   export-gl                Export a balanced GL remittance journal
   rollover                 Roll a client file into the next tax year
   export-client-archive    Export a SHA-256 sealed client binder

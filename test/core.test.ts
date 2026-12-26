@@ -55,9 +55,9 @@ describe('exemption, nexus, vendor comp, and period helpers', () => {
       customerId: 'CUST',
     });
     assert.equal(missing.allowed, false);
-    assert.equal(missing.reason, 'missing-certificate');
+    assert.equal(missing.reason, 'CERT_MISSING');
     const de = evaluateNexusState([], 'DE', '2026-06-30', 'calendar-year');
-    assert.equal(de.status, 'NO_SALES_TAX');
+    assert.equal(de.status, 'NO_STATE_SALES_TAX');
   });
 
   it('zeros untimely vendor compensation and resolves quarterly bounds', () => {
