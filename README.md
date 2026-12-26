@@ -13,10 +13,10 @@ Zero runtime dependencies. Integer-cent money math. No telemetry and no backgrou
 
 - Offline versioned rate tables for all 50 states + DC, including the 0% states (AK, DE, MT, NH, OR).
 - First-class Louisiana: 5.00% state rate effective 2025-01-01 (Act 11 of 2024 3rd Extraordinary Session), all 64 parishes, Parish E-File domicile codes, and custom municipal/special-district overrides.
-- Economic nexus monitor with rolling 12-month and calendar-year windows. Status is `SAFE`, `APPROACHING` (>= 80%), or `TRIGGERED` (>= 100%).
-- Exemption / resale certificate vault keyed by `clientId`. Missing or expired certificates block exempt treatment on the transaction date.
-- Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including consumer use tax and timely-filing vendor compensation.
-- Balanced integer-cent GL remittance journal (`sovereign.accounting.aje.v1`) for `sovereign-accounting`.
+- Economic nexus monitor with rolling 12-month and calendar-year windows. Status is `SAFE`, `APPROACHING_NEXUS` (>= 80%), or `NEXUS_TRIGGERED` (>= 100%). Colorado excludes marketplace-facilitated and exempt-resale receipts; Alaska emits `local_arsstc_warning` at $100,000.
+- Exemption / resale certificate vault keyed by `clientId`. Unsigned, blank-ID, revoked, expired, jurisdiction-mismatched, or out-of-scope certificates block exempt treatment and emit structured `CERT_*` codes.
+- Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including split state/local use tax, monthly `$750` vendor-compensation caps, and delinquent penalties.
+- Balanced integer-cent GL journals (`sovereign.accounting.aje.v1`) for sales-invoice collection, use-tax accrual, and state remittance (`2210` / `2230` / `1010` / `4910`).
 - Idempotent year-over-year client rollover and a SHA-256 client-binder archive (`sovereign.sales-tax.client-archive.v1`).
 
 This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.

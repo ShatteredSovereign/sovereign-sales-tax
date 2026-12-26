@@ -28,6 +28,11 @@ export function assertNonNegativeCents(value: number, label: string): number {
   return value;
 }
 
+/** Validates a signed integer-cent amount used by credit memos and returns. */
+export function assertSignedCents(value: number, label: string): number {
+  return assertSafeCents(value, label);
+}
+
 /** Validates a parts-per-million rate (0 to 1_000_000). */
 export function assertRatePpm(ratePpm: number, label: string): number {
   if (!Number.isSafeInteger(ratePpm) || ratePpm < 0 || ratePpm > RATE_SCALE_PPM) {
@@ -36,11 +41,15 @@ export function assertRatePpm(ratePpm: number, label: string): number {
   return ratePpm;
 }
 
-function roundHalfUp(product: bigint, scale: bigint): bigint {
+function absBig(value: bigint): bigint {
+  return value < 0n ? -value : value;
+}
+
+function roundHalfUpPositive(product: bigint, scale: bigint): bigint {
   return (product + scale / HALF_DIVISOR) / scale;
 }
 
-function roundHalfEven(product: bigint, scale: bigint): bigint {
+function roundHalfEvenPositive(product: bigint, scale: bigint): bigint {
   const quotient = product / scale;
   const remainder = product % scale;
   const half = scale / HALF_DIVISOR;
@@ -49,13 +58,24 @@ function roundHalfEven(product: bigint, scale: bigint): bigint {
   return quotient % 2n === 0n ? quotient : quotient + 1n;
 }
 
+/** Half-up / half-away-from-zero for signed products. */
+function roundHalfAwayFromZero(product: bigint, scale: bigint): bigint {
+  const sign = product < 0n ? -1n : 1n;
+  return sign * roundHalfUpPositive(absBig(product), scale);
+}
+
+function roundHalfEvenSigned(product: bigint, scale: bigint): bigint {
+  const sign = product < 0n ? -1n : 1n;
+  return sign * roundHalfEvenPositive(absBig(product), scale);
+}
+
 /** Computes tax cents from amount and ppm rate using statutory rounding. */
 export function applyRatePpm(cents: number, ratePpm: number, rounding: RoundingMode = 'half-up'): number {
-  assertNonNegativeCents(cents, 'cents');
+  assertSignedCents(cents, 'cents');
   assertRatePpm(ratePpm, 'ratePpm');
   const product = BigInt(cents) * BigInt(ratePpm);
   const scale = BigInt(RATE_SCALE_PPM);
-  const rounded = rounding === 'half-even' ? roundHalfEven(product, scale) : roundHalfUp(product, scale);
+  const rounded = rounding === 'half-even' ? roundHalfEvenSigned(product, scale) : roundHalfAwayFromZero(product, scale);
   return assertSafeCents(Number(rounded), 'rate result');
 }
 

@@ -2,6 +2,9 @@
 
 export type CertificateStatus = 'active' | 'expired' | 'revoked';
 export type FilingFrequency = 'monthly' | 'quarterly' | 'annual';
+export type PurchasePurpose = 'resale' | 'manufacturing' | 'nonprofit' | 'government' | 'internal-use' | 'general';
+export type ProductCategory = 'tangible' | 'saas' | 'digital' | 'professional-service' | 'exempt-service';
+export type CertificateKind = 'resale' | 'manufacturing' | 'nonprofit' | 'government' | 'direct-pay' | 'other';
 
 export interface ExemptionCertificate {
   readonly certificateId: string;
@@ -12,6 +15,10 @@ export interface ExemptionCertificate {
   readonly issueDate: string;
   readonly expirationDate: string | null;
   readonly status: CertificateStatus;
+  readonly signed?: boolean;
+  readonly revoked?: boolean;
+  readonly type?: CertificateKind;
+  readonly form?: string;
   readonly [extra: string]: unknown;
 }
 
@@ -26,6 +33,11 @@ export interface SaleRecord {
   readonly certificateId?: string;
   readonly exemptionReason?: string;
   readonly taxCollectedCents?: number;
+  readonly purchasePurpose?: PurchasePurpose;
+  readonly productCategory?: ProductCategory;
+  readonly taxability?: ProductCategory;
+  readonly isMarketplaceFacilitator?: boolean;
+  readonly isExemptResale?: boolean;
   readonly [extra: string]: unknown;
 }
 
@@ -37,6 +49,8 @@ export interface PurchaseRecord {
   readonly domicileCode?: string;
   readonly amountCents: number;
   readonly taxPaidCents: number;
+  readonly productCategory?: ProductCategory;
+  readonly taxability?: ProductCategory;
   readonly [extra: string]: unknown;
 }
 

@@ -9,7 +9,7 @@ import { rolloverClientYear } from '../store/rollover.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { FilingFrequency, PurchaseRecord, SaleRecord } from '../store/types.ts';
 import { emit, parseIntFlag, readJsonFile, type CliIo } from './io.ts';
-import { CliUsageError, optionalFlag, requireFlag } from './parse.ts';
+import { CliUsageError, optionalFlag, parseTimelyFlag, requireFlag } from './parse.ts';
 import { storeDir } from './commands-core.ts';
 
 function asFrequency(raw: string): FilingFrequency {
@@ -36,7 +36,13 @@ export function cmdNexus(flags: ReadonlyMap<string, string | true>, io: CliIo): 
     throw new CliUsageError('--window must be rolling-12 or calendar-year.');
   }
   const asOf = optionalFlag(flags, 'as-of') ?? `${String(store.taxYear)}-12-31`;
-  const sales = store.sales.map((row) => ({ date: row.date, destinationState: row.destinationState, amountCents: row.amountCents }));
+  const sales = store.sales.map((row) => ({
+    date: row.date,
+    destinationState: row.destinationState,
+    amountCents: row.amountCents,
+    ...(row.isMarketplaceFacilitator === true ? { isMarketplaceFacilitator: true } : {}),
+    ...(row.isExemptResale === true ? { isExemptResale: true } : {}),
+  }));
   const result = evaluateNexus(sales, asOf, windowRaw);
   emit(io, flags.get('json') === true, result, result.map((row) => `${row.state} ${row.status} ${String(row.salesCents)}c/${String(row.transactionCount)}`).join('\n'));
   return 0;
@@ -56,6 +62,7 @@ export function cmdCertAdd(flags: ReadonlyMap<string, string | true>, io: CliIo)
     issueDate: requireFlag(flags, 'issued'),
     expirationDate: optionalFlag(flags, 'expires') ?? null,
     status: 'active' as const,
+    signed: true,
   };
   store.certificates = [...store.certificates.filter((row) => row.certificateId !== cert.certificateId), cert];
   saveClientStore(dir, store);
@@ -72,14 +79,20 @@ function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const year = parseIntFlag(optionalFlag(flags, 'year') ?? String(store.taxYear), '--year');
   const period = parseIntFlag(optionalFlag(flags, 'period') ?? '1', '--period');
   const bounds = periodBounds(year, frequency, period);
+  const dueDate = optionalFlag(flags, 'due-date');
+  const filedDate = optionalFlag(flags, 'filed-date');
+  const daysLateRaw = optionalFlag(flags, 'days-late');
   const worksheet = prepareReturn({
     store,
     periodKey: bounds.periodKey,
     frequency,
     state: optionalFlag(flags, 'state') ?? 'LA',
-    timely: true,
+    timely: parseTimelyFlag(flags),
     periodStart: bounds.start,
     periodEnd: bounds.end,
+    ...(dueDate === undefined ? {} : { dueDate }),
+    ...(filedDate === undefined ? {} : { filedDate }),
+    ...(daysLateRaw === undefined ? {} : { daysLate: parseIntFlag(daysLateRaw, '--days-late') }),
   });
   return { store, worksheet, bounds };
 }

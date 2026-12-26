@@ -7,12 +7,14 @@ export {
   listStateRates,
   resolveRate,
 } from './lookup.ts';
+export { isStatutorilyExempt } from './taxability.ts';
 export type {
   LineTaxInput,
   LineTaxResult,
   LouisianaDomicileRecord,
   LouisianaParishRecord,
   RateOverride,
+  RateVersion,
   ResolvedRate,
   StateRateRecord,
 } from './types.ts';

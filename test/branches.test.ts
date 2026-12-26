@@ -55,11 +55,17 @@ function emptyWorksheet(over: Partial<ReturnWorksheet> = {}): ReturnWorksheet {
     stateTaxCents: 0,
     localTaxCents: 0,
     useTaxCents: 0,
+    stateUseTaxCents: 0,
+    localUseTaxCents: 0,
     vendorCompensationCents: 0,
+    penaltyCents: 0,
+    daysLate: 0,
     netDueCents: 0,
+    localNetDueCents: 0,
     exemptByReason: [],
     parishSchedule: [],
     blockedExemptSaleIds: [],
+    certificateDiagnostics: [],
     ...over,
   };
 }
@@ -77,7 +83,7 @@ describe('branch coverage for fail-closed paths', () => {
     assert.equal(sha256Text('abc').length, 64);
     assert.throws(() => resolveRate({ state: 'ZZ', date: '2026-06-15' }));
     assert.throws(() => resolveRate({ state: 'LA', parish: 'no-such', date: '2026-06-15' }));
-    assert.throws(() => resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }));
+    assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }).stateRatePpm, 44_500);
     const named = resolveRate({ state: 'LA', parish: 'East Baton Rouge', date: '2026-07-15' });
     assert.equal(named.parish, 'east-baton-rouge');
   });
@@ -85,18 +91,18 @@ describe('branch coverage for fail-closed paths', () => {
   it('covers certificate, nexus combinators, vendor cap, and periods', () => {
     const certs = [{
       certificateId: 'C1', customerId: 'CUST', certificateNumber: 'RS-1', issuingState: 'TX',
-      reasonCode: 'RESALE', issueDate: '2026-06-01', expirationDate: null, status: 'active' as const,
+      reasonCode: 'RESALE', issueDate: '2026-06-01', expirationDate: null, status: 'active' as const, signed: true,
     }];
     assert.equal(evaluateExemption({
       certificates: certs, certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-07-01',
-    }).reason, 'state-mismatch');
+    }).reason, 'CERT_JURISDICTION_MISMATCH');
     assert.equal(evaluateExemption({
       certificates: certs, certificateId: 'C1', issuingState: 'TX', transactionDate: '2026-05-01',
-    }).reason, 'not-yet-effective');
+    }).reason, 'CERT_NOT_YET_EFFECTIVE');
     assert.equal(evaluateExemption({
       certificates: [{ ...certs[0]!, issuingState: 'LA', status: 'revoked' }],
       certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-07-01',
-    }).reason, 'expired-or-revoked');
+    }).reason, 'CERT_REVOKED');
     assert.equal(certificateCarryForward({ ...certs[0]!, expirationDate: null }, '2027-01-01'), true);
     assert.equal(certificateCarryForward({ ...certs[0]!, status: 'expired' }, '2027-01-01'), false);
     const nySales = Array.from({ length: 80 }, () => ({
@@ -105,7 +111,7 @@ describe('branch coverage for fail-closed paths', () => {
       amountCents: 500_000,
     }));
     const ny = evaluateNexusState(nySales, 'NY', '2026-06-30', 'rolling-12');
-    assert.equal(ny.status, 'APPROACHING');
+    assert.equal(ny.status, 'APPROACHING_NEXUS');
     assert.throws(() => evaluateNexusState([], 'ZZ', '2026-06-30', 'calendar-year'));
     assert.equal(
       computeVendorCompensation({

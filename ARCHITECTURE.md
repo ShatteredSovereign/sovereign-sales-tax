@@ -4,7 +4,7 @@
 
 1. **`src/core/`**: Integer-cent money math, ISO dates, canonical JSON / SHA-256, structured errors.
 2. **`src/rates/`**: Versioned state and Louisiana parish tables, lookup, and `computeLineTaxCents`.
-3. **`src/nexus/`**: Economic nexus thresholds and SAFE / APPROACHING / TRIGGERED evaluation.
+3. **`src/nexus/`**: Economic nexus thresholds and SAFE / APPROACHING_NEXUS / NEXUS_TRIGGERED evaluation.
 4. **`src/certificates/`**: Exemption certificate evaluation on the transaction date.
 5. **`src/store/`**: Atomic JSON client files, YoY rollover, and SHA-256 client-binder archives.
 6. **`src/returns/`**: Period worksheets, vendor compensation, Markdown/CSV export.
@@ -15,6 +15,8 @@
 
 - All money is integer US cents. Rates are integer ppm.
 - Combined tax is the sum of independently rounded components.
+- Credit memos use signed cents and half-away-from-zero rounding.
+- Louisiana R-1029 net due is state sales tax + state use tax − vendor compensation + state penalty.
 - Unknown CLI flags exit 2.
 - Filed returns are immutable across YoY rollover.
 - Library modules do not call `process.exit()`.

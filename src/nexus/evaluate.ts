@@ -3,13 +3,51 @@ import { calendarYearStart, dateInRange, rollingTwelveMonthStart } from '../core
 import { fail } from '../core/errors.ts';
 import { NEXUS_THRESHOLDS, type NexusThresholdRecord } from './thresholds-data.ts';
 
-export type NexusStatus = 'SAFE' | 'APPROACHING' | 'TRIGGERED' | 'NO_SALES_TAX';
+export interface NexusInclusionRule {
+  readonly state: string;
+  readonly includeMarketplaceSales: boolean;
+  readonly includeExemptResale: boolean;
+}
+
+const DEFAULT_INCLUSION: Omit<NexusInclusionRule, 'state'> = {
+  includeMarketplaceSales: true,
+  includeExemptResale: true,
+};
+
+/** Colorado excludes marketplace-facilitated and wholesale/exempt-resale receipts from the economic-nexus base. */
+const INCLUSION_BY_STATE = new Map<string, NexusInclusionRule>([
+  ['CO', { state: 'CO', includeMarketplaceSales: false, includeExemptResale: false }],
+  ['LA', { state: 'LA', includeMarketplaceSales: true, includeExemptResale: true }],
+  ['TX', { state: 'TX', includeMarketplaceSales: true, includeExemptResale: true }],
+]);
+
+/** Returns inclusion flags for a destination state. */
+export function inclusionFor(state: string): NexusInclusionRule {
+  return INCLUSION_BY_STATE.get(state) ?? { state, ...DEFAULT_INCLUSION };
+}
+
+function saleIncluded(sale: NexusSale, rule: NexusInclusionRule): boolean {
+  if (sale.isMarketplaceFacilitator === true && !rule.includeMarketplaceSales) return false;
+  if (sale.isExemptResale === true && !rule.includeExemptResale) return false;
+  return true;
+}
+
+export type NexusStatus = 'SAFE' | 'APPROACHING_NEXUS' | 'NEXUS_TRIGGERED' | 'NO_STATE_SALES_TAX';
+export type LegacyNexusStatus = 'APPROACHING' | 'TRIGGERED' | 'NO_SALES_TAX';
 export type NexusWindow = 'rolling-12' | 'calendar-year';
+
+export const NEXUS_STATUS_ALIASES: Readonly<Record<LegacyNexusStatus, NexusStatus>> = {
+  APPROACHING: 'APPROACHING_NEXUS',
+  TRIGGERED: 'NEXUS_TRIGGERED',
+  NO_SALES_TAX: 'NO_STATE_SALES_TAX',
+};
 
 export interface NexusSale {
   readonly date: string;
   readonly destinationState: string;
   readonly amountCents: number;
+  readonly isMarketplaceFacilitator?: boolean;
+  readonly isExemptResale?: boolean;
 }
 
 export interface NexusEvaluation {
@@ -23,10 +61,12 @@ export interface NexusEvaluation {
   readonly salesRatioBps: number | null;
   readonly transactionRatioBps: number | null;
   readonly status: NexusStatus;
+  readonly warnings: readonly string[];
 }
 
 const BY_STATE = new Map(NEXUS_THRESHOLDS.map((row) => [row.state, row]));
 const APPROACHING_BPS = 8_000;
+const AK_ARSSTC_CENTS = 10_000_000;
 
 /** Returns the nexus threshold row for a state. */
 export function getNexusThreshold(state: string): NexusThresholdRecord {
@@ -67,10 +107,15 @@ function statusOf(
   threshold: NexusThresholdRecord,
   totals: { readonly salesCents: number; readonly tx: number; readonly salesBps: number | null; readonly txBps: number | null },
 ): NexusStatus {
-  if (threshold.combinator === 'none') return 'NO_SALES_TAX';
-  if (triggered(threshold, totals.salesCents, totals.tx)) return 'TRIGGERED';
-  if (approaching(threshold, totals.salesBps, totals.txBps)) return 'APPROACHING';
+  if (threshold.combinator === 'none') return 'NO_STATE_SALES_TAX';
+  if (triggered(threshold, totals.salesCents, totals.tx)) return 'NEXUS_TRIGGERED';
+  if (approaching(threshold, totals.salesBps, totals.txBps)) return 'APPROACHING_NEXUS';
   return 'SAFE';
+}
+
+function warningsFor(state: string, salesCents: number): string[] {
+  if (state === 'AK' && salesCents >= AK_ARSSTC_CENTS) return ['local_arsstc_warning'];
+  return [];
 }
 
 /** Evaluates one destination state for a measurement window. */
@@ -81,12 +126,16 @@ export function evaluateNexusState(
   window: NexusWindow,
 ): NexusEvaluation {
   const threshold = getNexusThreshold(state);
+  const inclusion = inclusionFor(threshold.state);
   const { start, end } = windowBounds(asOf, window);
   let salesCents = 0;
+  let grossCents = 0;
   let transactionCount = 0;
   for (const sale of sales) {
     if (sale.destinationState.toUpperCase() !== threshold.state) continue;
     if (!dateInRange(sale.date, start, end)) continue;
+    grossCents += sale.amountCents;
+    if (!saleIncluded(sale, inclusion)) continue;
     salesCents += sale.amountCents;
     transactionCount += 1;
   }
@@ -108,6 +157,7 @@ export function evaluateNexusState(
       salesBps: salesRatioBps,
       txBps: transactionRatioBps,
     }),
+    warnings: warningsFor(threshold.state, threshold.state === 'AK' ? grossCents : salesCents),
   };
 }
 

@@ -1,5 +1,5 @@
 /** Jurisdiction lookup for state baselines, Louisiana parishes, and custom overrides. */
-import { assertIsoDate, compareIsoDate } from '../core/dates.ts';
+import { assertIsoDate } from '../core/dates.ts';
 import { fail } from '../core/errors.ts';
 import { LOUISIANA_PARISHES } from './louisiana-data.ts';
 import { STATE_RATES } from './states-data.ts';
@@ -10,6 +10,7 @@ import type {
   ResolvedRate,
   StateRateRecord,
 } from './types.ts';
+import { openVersion, selectRateVersion } from './versions.ts';
 
 const STATE_BY_CODE = new Map(STATE_RATES.map((row) => [row.state, row]));
 const PARISH_BY_SLUG = new Map(LOUISIANA_PARISHES.map((row) => [row.slug, row]));
@@ -64,6 +65,7 @@ function applyOverride(
     name: hit.name ?? `Custom override ${domicileCode}`,
     localRatePpm: hit.localRatePpm,
     kind: 'special-district',
+    versions: [openVersion(hit.localRatePpm, '2018-07-01')],
   };
 }
 
@@ -78,20 +80,19 @@ function resolveLouisiana(
   const code = domicileCode ?? parish.defaultDomicileCode;
   const domicile = applyOverride(code, overrides) ?? findDomicile(parish, code);
   if (!domicile) fail('UNSUPPORTED_DOMICILE', `Unknown domicile ${code} in ${parish.name}. Supply a custom override.`);
-  if (compareIsoDate(date, state.effectiveDate) < 0) {
-    fail('INVALID_DATE', `Louisiana 5.00% state rate is effective ${state.effectiveDate}.`);
-  }
+  const stateVersion = selectRateVersion(state.versions, date, 'Louisiana state');
+  const localVersion = selectRateVersion(domicile.versions, date, `${parish.name} local`);
   return {
     state: 'LA',
     parish: parish.slug,
     domicileCode: domicile.domicileCode,
     domicileName: domicile.name,
-    stateRatePpm: state.stateRatePpm,
-    localRatePpm: domicile.localRatePpm,
-    combinedRatePpm: state.stateRatePpm + domicile.localRatePpm,
+    stateRatePpm: stateVersion.ratePpm,
+    localRatePpm: localVersion.ratePpm,
+    combinedRatePpm: stateVersion.ratePpm + localVersion.ratePpm,
     rounding: state.rounding,
     tableVersion: parish.tableVersion,
-    effectiveDate: parish.effectiveDate,
+    effectiveDate: stateVersion.effectiveFrom,
     source: parish.source,
   };
 }
@@ -107,14 +108,15 @@ export function resolveRate(input: {
   const date = assertIsoDate(input.date, 'date');
   const state = getStateRate(input.state);
   if (state.state !== 'LA') {
+    const version = selectRateVersion(state.versions, date, `${state.state} state`);
     return {
       state: state.state,
-      stateRatePpm: state.stateRatePpm,
+      stateRatePpm: version.ratePpm,
       localRatePpm: 0,
-      combinedRatePpm: state.stateRatePpm,
+      combinedRatePpm: version.ratePpm,
       rounding: state.rounding,
       tableVersion: state.tableVersion,
-      effectiveDate: state.effectiveDate,
+      effectiveDate: version.effectiveFrom,
       source: state.source,
     };
   }

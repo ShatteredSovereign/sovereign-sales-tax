@@ -15,6 +15,11 @@ export interface ParishScheduleLine {
   readonly localTaxCents: number;
 }
 
+export interface CertificateDiagnostic {
+  readonly saleId: string;
+  readonly code: string;
+}
+
 export interface ReturnWorksheet {
   readonly form: 'LA-R-1029' | 'LA-PARISH-EFILE' | 'GENERIC-STATE-LOCAL';
   readonly clientId: string;
@@ -29,9 +34,15 @@ export interface ReturnWorksheet {
   readonly stateTaxCents: number;
   readonly localTaxCents: number;
   readonly useTaxCents: number;
+  readonly stateUseTaxCents: number;
+  readonly localUseTaxCents: number;
   readonly vendorCompensationCents: number;
+  readonly penaltyCents: number;
+  readonly daysLate: number;
   readonly netDueCents: number;
+  readonly localNetDueCents: number;
   readonly exemptByReason: readonly ExemptBucket[];
   readonly parishSchedule: readonly ParishScheduleLine[];
   readonly blockedExemptSaleIds: readonly string[];
+  readonly certificateDiagnostics: readonly CertificateDiagnostic[];
 }

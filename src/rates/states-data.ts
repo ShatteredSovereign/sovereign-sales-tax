@@ -3,7 +3,8 @@
  * Rates are integer ppm. Sources: state revenue departments and Tax Foundation state rates as of 2026.
  */
 import { TABLE_VERSION } from '../version.ts';
-import type { StateRateRecord } from './types.ts';
+import type { RateVersion, StateRateRecord } from './types.ts';
+import { openVersion } from './versions.ts';
 
 const SRC = 'State revenue department published general sales-tax rate; Tax Foundation 2026 state rate table';
 
@@ -13,6 +14,7 @@ interface StateSeed {
   readonly stateRatePpm: number;
   readonly effectiveDate: string;
   readonly notes?: string;
+  readonly versions?: readonly RateVersion[];
 }
 
 function row(seed: StateSeed): StateRateRecord {
@@ -25,9 +27,16 @@ function row(seed: StateSeed): StateRateRecord {
     tableVersion: TABLE_VERSION,
     effectiveDate: seed.effectiveDate,
     source: SRC,
+    versions: seed.versions ?? [openVersion(seed.stateRatePpm, seed.effectiveDate)],
     ...(seed.notes === undefined ? {} : { notes: seed.notes }),
   };
 }
+
+const LA_VERSIONS: readonly RateVersion[] = [
+  { ratePpm: 44_500, effectiveFrom: '2018-07-01', effectiveTo: '2024-12-31' },
+  { ratePpm: 50_000, effectiveFrom: '2025-01-01', effectiveTo: '2029-12-31' },
+  { ratePpm: 47_500, effectiveFrom: '2030-01-01', effectiveTo: null },
+];
 
 /** All 50 US states plus DC. */
 export const STATE_RATES: readonly StateRateRecord[] = [
@@ -49,7 +58,14 @@ export const STATE_RATES: readonly StateRateRecord[] = [
   row({ state: 'IA', name: 'Iowa', stateRatePpm: 60_000, effectiveDate: '2008-07-01' }),
   row({ state: 'KS', name: 'Kansas', stateRatePpm: 65_000, effectiveDate: '2015-07-01' }),
   row({ state: 'KY', name: 'Kentucky', stateRatePpm: 60_000, effectiveDate: '2009-04-01' }),
-  row({ state: 'LA', name: 'Louisiana', stateRatePpm: 50_000, effectiveDate: '2025-01-01', notes: 'Act 11 of 2024 3rd Extraordinary Session; state rate 5.00% effective 2025-01-01.' }),
+  row({
+    state: 'LA',
+    name: 'Louisiana',
+    stateRatePpm: 50_000,
+    effectiveDate: '2025-01-01',
+    notes: 'Act 11 of 2024 3rd ES 5.00% (2025-2029); 4.45% through 2024-12-31; 4.75% sunset from 2030-01-01.',
+    versions: LA_VERSIONS,
+  }),
   row({ state: 'ME', name: 'Maine', stateRatePpm: 55_000, effectiveDate: '2013-10-01' }),
   row({ state: 'MD', name: 'Maryland', stateRatePpm: 60_000, effectiveDate: '2008-01-03' }),
   row({ state: 'MA', name: 'Massachusetts', stateRatePpm: 62_500, effectiveDate: '2009-08-01' }),

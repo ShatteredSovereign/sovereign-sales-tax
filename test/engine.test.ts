@@ -26,13 +26,14 @@ describe('certificates, returns, GL, rollover, archive', () => {
         issueDate: '2025-01-01',
         expirationDate: '2026-01-31',
         status: 'active',
+        signed: true,
       }],
       certificateId: 'C1',
       issuingState: 'LA',
       transactionDate: '2026-02-01',
     });
     assert.equal(decision.allowed, false);
-    assert.equal(decision.reason, 'expired-or-revoked');
+    assert.equal(decision.reason, 'CERT_EXPIRED');
   });
 
   it('prepares LA R-1029 with vendor comp, use tax, and a balanced GL JE', () => {
@@ -48,6 +49,7 @@ describe('certificates, returns, GL, rollover, archive', () => {
         issueDate: '2026-01-01',
         expirationDate: '2026-12-31',
         status: 'active',
+        signed: true,
       });
       store.sales.push(
         {
@@ -97,14 +99,19 @@ describe('certificates, returns, GL, rollover, archive', () => {
       assert.equal(ws.stateTaxCents, 5_000);
       assert.equal(ws.localTaxCents, 5_750);
       assert.equal(ws.useTaxCents, 2_000);
-      assert.equal(ws.vendorCompensationCents, 42);
+      assert.equal(ws.stateUseTaxCents, 1_000);
+      assert.equal(ws.localUseTaxCents, 1_000);
+      assert.equal(ws.vendorCompensationCents, 50);
+      assert.equal(ws.netDueCents, 5_950);
+      assert.equal(ws.localNetDueCents, 6_750);
       const aje = exportGlRemittance(ws, '2026-01-31');
       assert.equal(aje.schema, 'sovereign.accounting.aje.v1');
       assert.equal(aje.totalDebitCents, aje.totalCreditCents);
-      assert.ok(aje.lines.some((l) => l.account === 'Sales Tax Payable'));
-      assert.ok(aje.lines.some((l) => l.account === 'Use Tax Expense'));
-      assert.ok(aje.lines.some((l) => l.account === 'Cash'));
-      assert.ok(aje.lines.some((l) => l.account === 'Vendor Compensation Income'));
+      assert.ok(aje.lines.some((l) => l.account === '2210'));
+      assert.ok(aje.lines.some((l) => l.account === '2230'));
+      assert.ok(aje.lines.some((l) => l.account === '1010'));
+      assert.ok(aje.lines.some((l) => l.account === '4910'));
+      assert.equal(aje.lines.some((l) => l.account === '6100'), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -124,6 +131,7 @@ describe('certificates, returns, GL, rollover, archive', () => {
         issueDate: '2025-01-01',
         expirationDate: '2027-01-01',
         status: 'active',
+        signed: true,
       });
       store.returns['2025-12'] = {
         periodKey: '2025-12',

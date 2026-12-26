@@ -7,6 +7,12 @@ export interface RateTableMeta {
   readonly source: string;
 }
 
+export interface RateVersion {
+  readonly ratePpm: number;
+  readonly effectiveFrom: string;
+  readonly effectiveTo: string | null;
+}
+
 export interface StateRateRecord extends RateTableMeta {
   readonly state: string;
   readonly name: string;
@@ -14,6 +20,7 @@ export interface StateRateRecord extends RateTableMeta {
   readonly hasStatewideSalesTax: boolean;
   readonly rounding: RoundingMode;
   readonly notes?: string;
+  readonly versions: readonly RateVersion[];
 }
 
 export interface LouisianaDomicileRecord {
@@ -21,6 +28,7 @@ export interface LouisianaDomicileRecord {
   readonly name: string;
   readonly localRatePpm: number;
   readonly kind: 'parish' | 'municipal' | 'special-district';
+  readonly versions: readonly RateVersion[];
 }
 
 export interface LouisianaParishRecord extends RateTableMeta {
@@ -30,7 +38,10 @@ export interface LouisianaParishRecord extends RateTableMeta {
   readonly defaultDomicileCode: string;
   readonly defaultDomicileName: string;
   readonly localRatePpm: number;
+  readonly effectiveFrom: string;
+  readonly effectiveTo: string | null;
   readonly domiciles: readonly LouisianaDomicileRecord[];
+  readonly versions: readonly RateVersion[];
 }
 
 export interface RateOverride {
@@ -60,6 +71,8 @@ export interface LineTaxInput {
   readonly domicileCode?: string;
   readonly date: string;
   readonly overrides?: readonly RateOverride[];
+  readonly productCategory?: string;
+  readonly taxability?: string;
 }
 
 export interface LineTaxResult {
