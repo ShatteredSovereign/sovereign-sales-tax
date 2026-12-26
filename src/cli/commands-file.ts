@@ -1,16 +1,26 @@
 /** nexus, cert-add, return-prep, export-gl, rollover, archive CLI commands. */
-import { evaluateNexus } from '../nexus/evaluate.ts';
-import { prepareReturn } from '../returns/prepare.ts';
-import { periodBounds } from '../returns/period.ts';
-import { toParishEfileWorksheet, worksheetToCsv, worksheetToMarkdown } from '../returns/worksheets.ts';
-import { exportGlRemittance } from '../bridge/gl.ts';
-import { exportClientArchive } from '../store/archive.ts';
-import { rolloverClientYear } from '../store/rollover.ts';
-import { loadClientStore, saveClientStore } from '../store/vault.ts';
+import { exportGlRemittance } from '../bridge/index.ts';
+import { evaluateNexus } from '../nexus/index.ts';
+import {
+  periodBounds,
+  prepareReturn,
+  toParishEfileWorksheet,
+  worksheetToCsv,
+  worksheetToMarkdown,
+} from '../returns/index.ts';
+import { exportClientArchive, loadClientStore, rolloverClientYear, saveClientStore } from '../store/index.ts';
 import type { FilingFrequency, PurchaseRecord, SaleRecord } from '../store/types.ts';
-import { emit, parseIntFlag, readJsonFile, type CliIo } from './io.ts';
-import { CliUsageError, optionalFlag, parseTimelyFlag, requireFlag } from './parse.ts';
 import { storeDir } from './commands-core.ts';
+import {
+  CliUsageError,
+  emit,
+  optionalFlag,
+  parseIntFlag,
+  parseTimelyFlag,
+  readJsonFile,
+  requireFlag,
+  type CliIo,
+} from './parse.ts';
 
 function asFrequency(raw: string): FilingFrequency {
   if (raw === 'monthly' || raw === 'quarterly' || raw === 'annual') return raw;
@@ -70,6 +80,24 @@ export function cmdCertAdd(flags: ReadonlyMap<string, string | true>, io: CliIo)
   return 0;
 }
 
+function optionalDates(flags: ReadonlyMap<string, string | true>): {
+  dueDate?: string;
+  filedDate?: string;
+  paidDate?: string;
+  daysLate?: number;
+} {
+  const dueDate = optionalFlag(flags, 'due-date');
+  const filedDate = optionalFlag(flags, 'filed-date');
+  const paidDate = optionalFlag(flags, 'paid-date');
+  const daysLateRaw = optionalFlag(flags, 'days-late');
+  return {
+    ...(dueDate === undefined ? {} : { dueDate }),
+    ...(filedDate === undefined ? {} : { filedDate }),
+    ...(paidDate === undefined ? {} : { paidDate }),
+    ...(daysLateRaw === undefined ? {} : { daysLate: parseIntFlag(daysLateRaw, '--days-late') }),
+  };
+}
+
 function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
@@ -79,9 +107,6 @@ function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const year = parseIntFlag(optionalFlag(flags, 'year') ?? String(store.taxYear), '--year');
   const period = parseIntFlag(optionalFlag(flags, 'period') ?? '1', '--period');
   const bounds = periodBounds(year, frequency, period);
-  const dueDate = optionalFlag(flags, 'due-date');
-  const filedDate = optionalFlag(flags, 'filed-date');
-  const daysLateRaw = optionalFlag(flags, 'days-late');
   const worksheet = prepareReturn({
     store,
     periodKey: bounds.periodKey,
@@ -90,9 +115,7 @@ function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
     timely: parseTimelyFlag(flags),
     periodStart: bounds.start,
     periodEnd: bounds.end,
-    ...(dueDate === undefined ? {} : { dueDate }),
-    ...(filedDate === undefined ? {} : { filedDate }),
-    ...(daysLateRaw === undefined ? {} : { daysLate: parseIntFlag(daysLateRaw, '--days-late') }),
+    ...optionalDates(flags),
   });
   return { store, worksheet, bounds };
 }

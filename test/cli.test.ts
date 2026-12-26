@@ -27,9 +27,17 @@ describe('CLI fail-closed flags', () => {
     const help = capture();
     assert.equal(await runCli(['--help'], help.io), 0);
     assert.match(help.out.join('\n'), /return-prep/);
+    assert.match(help.out.join('\n'), /feedback/);
     const ver = capture();
     assert.equal(await runCli(['--version'], ver.io), 0);
-    assert.match(ver.out.join('\n'), /0\.1\.0/);
+    assert.match(ver.out.join('\n'), /0\.1\.1/);
+  });
+
+  it('prints a redacted feedback draft without network access', async () => {
+    const feedback = capture();
+    assert.equal(await runCli(['feedback', '--title', 'path /home/ubuntu/secret-store', '--summary', 'mail me@example.com'], feedback.io), 0);
+    assert.match(feedback.out.join('\n'), /REDACTED/);
+    assert.doesNotMatch(feedback.out.join('\n'), /me@example.com/);
   });
 
   it('exits 2 on unknown flags and unknown commands', async () => {

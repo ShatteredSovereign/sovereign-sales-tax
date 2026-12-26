@@ -15,8 +15,8 @@ Zero runtime dependencies. Integer-cent money math. No telemetry and no backgrou
 - First-class Louisiana: 5.00% state rate effective 2025-01-01 (Act 11 of 2024 3rd Extraordinary Session), all 64 parishes, Parish E-File domicile codes, and custom municipal/special-district overrides.
 - Economic nexus monitor with rolling 12-month and calendar-year windows. Status is `SAFE`, `APPROACHING_NEXUS` (>= 80%), or `NEXUS_TRIGGERED` (>= 100%). Colorado excludes marketplace-facilitated and exempt-resale receipts; Alaska emits `local_arsstc_warning` at $100,000.
 - Exemption / resale certificate vault keyed by `clientId`. Unsigned, blank-ID, revoked, expired, jurisdiction-mismatched, or out-of-scope certificates block exempt treatment and emit structured `CERT_*` codes.
-- Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including split state/local use tax, monthly `$750` vendor-compensation caps, and delinquent penalties.
-- Balanced integer-cent GL journals (`sovereign.accounting.aje.v1`) for sales-invoice collection, use-tax accrual, and state remittance (`2210` / `2230` / `1010` / `4910`).
+- Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including split state/local use tax, monthly `$750` vendor-compensation caps, and delinquent penalties. Vendor compensation requires timely filing and timely payment (`paidDate`).
+- Balanced integer-cent GL journals (`sovereign.accounting.aje.v1`) for sales-invoice collection, use-tax accrual, and state remittance (`2150` / `2160` / `1000` / `4190`).
 - Idempotent year-over-year client rollover and a SHA-256 client-binder archive (`sovereign.sales-tax.client-archive.v1`).
 
 This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.
@@ -46,11 +46,12 @@ sst export-gl --dir ./sales-tax --client-id ACME --year 2026 --period 1 --freque
 sst rollover --dir ./sales-tax --client-id ACME --from-year 2026 --to-year 2027
 sst export-client-archive --dir ./sales-tax --client-id ACME --out acme-2026.json
 sst check-update --json
+sst whats-new
 ```
 
 Unknown flags and unknown commands exit 2 with a stderr error.
 
-`check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry and installs nothing.
+`check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry, prints the local `CHANGELOG.md` delta, and installs nothing. `whats-new` reads local files only and refuses vault paths.
 
 ## Money math
 
@@ -64,7 +65,7 @@ Example: `$100.00` in unincorporated Calcasieu Parish on 2026-06-15:
 
 ## Louisiana vendor compensation
 
-For timely filed state returns, vendor compensation is 0.84% of state tax due (the effective equivalent of 1.05% of the 4% statutory base inside the 5.00% rate), capped at $750 per month. See La. R.S. 47:306(A)(3) and LDR RIB 25-006.
+For timely filed and timely paid state returns, vendor compensation is 0.84% of state tax due (the effective equivalent of 1.05% of the 4% statutory base inside the 5.00% rate), capped at $750 per month. Late payment forfeits compensation and incurs the La. R.S. 47:1602 penalty even when the return itself was filed on time. See La. R.S. 47:306(A)(3) and LDR RIB 25-006.
 
 ## Library
 

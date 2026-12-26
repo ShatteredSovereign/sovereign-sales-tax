@@ -30,7 +30,10 @@ export function assertNonNegativeCents(value: number, label: string): number {
 
 /** Validates a signed integer-cent amount used by credit memos and returns. */
 export function assertSignedCents(value: number, label: string): number {
-  return assertSafeCents(value, label);
+  if (!Number.isSafeInteger(value)) {
+    fail('INVALID_AMOUNT', `${label} must be a signed safe integer cent amount.`);
+  }
+  return value;
 }
 
 /** Validates a parts-per-million rate (0 to 1_000_000). */

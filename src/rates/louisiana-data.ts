@@ -3,690 +3,167 @@
  * State rate is applied separately (5.00% effective 2025-01-01, Act 11 of 2024 3rd ES).
  * Parishwide/unincorporated local rates compiled from LATA city-to-parish tables and Parish E-File domicile codes.
  * Municipal and special-district rows cover first-class parishes; custom overrides are supported at lookup time.
+ *
+ * Local versions start on the documented current-rate effective date for that parish or district.
+ * District-specific dates:
+ * - 2815 Downtown Lafayette EDD: 2020-07-01 (1% EDD levy; LCG CAFR)
+ * - 1702 / 1707 City of Baker: 2003-07-01 (Baker school 2% levy; city 2.5% from 2001-10-01)
+ * - 3601 French Quarter EDD: 2021-10-01 (FQEDD Resolution R-2021-4)
+ * Lookups before a row's effectiveFrom fail closed with INVALID_DATE.
+ *
+ * Table rows are parishCode|name|slug|defaultDomicile|defaultName|localRatePpm|effectiveDate|extras.
+ * Extra domiciles are code~name~ppm~kind[~effectiveFrom], separated by semicolons.
  */
+import { fail } from '../core/errors.ts';
 import { TABLE_VERSION } from '../version.ts';
 import type { LouisianaDomicileRecord, LouisianaParishRecord } from './types.ts';
 import { openVersion } from './versions.ts';
 
 const SRC = 'LATA city-to-parish rate tables; Louisiana Remote Sellers / Parish E-File domicile codes; LDR state rate 5.00% effective 2025-01-01';
-const LOCAL_FROM = '2018-07-01';
 
-function d(code: string, name: string, localRatePpm: number, kind: LouisianaDomicileRecord['kind']): LouisianaDomicileRecord {
-  return { domicileCode: code, name, localRatePpm, kind, versions: [openVersion(localRatePpm, LOCAL_FROM)] };
+const PARISH_TABLE = `
+01|Acadia Parish|acadia|0100|Unincorporated Acadia Parish|42500|2025-01-01|
+02|Allen Parish|allen|0200|Balance of Allen Parish|47000|2026-04-01|
+03|Ascension Parish|ascension|0304|East Ascension Outside Gonzales or Sorrento|45000|2025-01-01|
+04|Assumption Parish|assumption|0400|Assumption Parish|50000|2025-01-01|
+05|Avoyelles Parish|avoyelles|0500|Balance of Avoyelles Parish|32500|2025-01-01|
+06|Beauregard Parish|beauregard|0600|Balance of Beauregard Parish|47500|2026-07-01|
+07|Bienville Parish|bienville|0700|Balance of Bienville Parish|30000|2026-07-01|
+08|Bossier Parish|bossier|0800|Balance of Parish|42500|2025-01-01|
+09|Caddo Parish|caddo|0900|Balance of Parish|33500|2025-07-01|0900~Balance of Parish~33500~parish;0904~Shreveport~46000~municipal
+10|Calcasieu Parish|calcasieu|1008|Unincorporated Areas Except Ward 1|57500|2025-01-01|1001~City of Lake Charles~57500~municipal;1002~City of Sulphur~57500~municipal;1003~Town of Iowa~57500~municipal;1004~City of Dequincy~57500~municipal;1005~City of Westlake~57500~municipal;1006~Town of Vinton~57500~municipal;1007~Ward I Only Moss Bluff Gillis & Topsy~42500~special-district;1008~Unincorporated Areas Except Ward 1~57500~parish
+11|Caldwell Parish|caldwell|1100|Parish Sales|50000|2025-01-01|
+12|Cameron Parish|cameron|1201|Parish Sales|0|2025-01-01|
+13|Catahoula Parish|catahoula|1300|Parish Sales|60000|2025-01-01|
+14|Claiborne Parish|claiborne|1400|RURAL|36200|2025-01-01|
+15|Concordia Parish|concordia|1500|Parish Sales|47500|2025-01-01|
+16|De Soto Parish|de-soto|1600|Rural Parishwide|40000|2025-01-01|
+17|East Baton Rouge Parish|east-baton-rouge|1700|East Baton Rouge Parish|55000|2025-01-01|1700~East Baton Rouge Parish~55000~parish;1701~City of Baton Rouge EBRP School District~55000~municipal;1702~City of Baker Baker School District~60000~municipal~2003-07-01;1707~City of Baker EBRP School District~60000~municipal~2003-07-01;1712~City of St George/EBR School Dist~55000~municipal
+18|East Carroll Parish|east-carroll|1800|East Carroll Parish Sales|50000|2025-01-01|
+19|East Feliciana Parish|east-feliciana|1900|East Feliciana Parish Wide|50000|2025-01-01|
+20|Evangeline Parish|evangeline|2007|RURAL SALES|60000|2025-10-01|
+21|Franklin Parish|franklin|2100|Rural Parish|40000|2025-01-01|
+22|Grant Parish|grant|2200|Balance of Parish|40000|2025-01-01|
+23|Iberia Parish|iberia|2300|Rural Parish|42500|2025-07-01|
+24|Iberville Parish|iberville|2400|Parishwide excluding City of St. Gabriel & EDD|52500|2025-01-01|
+25|Jackson Parish|jackson|2500|Balance of Parish|40000|2025-07-01|
+26|Jefferson Parish|jefferson|2600|Jefferson Parishwide|47500|2025-01-01|2600~Jefferson Parishwide~47500~parish;2602~City of Harahan~55500~municipal
+27|Jefferson Davis Parish|jefferson-davis|2700|Jefferson Davis Parish Unincorporated Areas|55000|2026-04-01|
+28|Lafayette Parish|lafayette|2800|Unincorporated Parish of Lafayette|40000|2025-10-01|2800~Unincorporated Parish of Lafayette~40000~parish;2801~City of Lafayette~40000~municipal;2804~Town of Youngsville~55000~municipal;2815~Downtown Lafayette EDD~50000~special-district~2020-07-01
+29|Lafourche Parish|lafourche|2911|North Unincorporated Area|46500|2025-01-01|2911~North Unincorporated Area~46500~parish;2912~South Unincorporated Area~54000~parish;2901~Thibodaux~53500~municipal
+30|LaSalle Parish|lasalle|3000|LaSalle Parish Sales|30000|2025-01-01|
+31|Lincoln Parish|lincoln|3100|Lincoln Balance of Parish|37500|2026-10-01|
+32|Livingston Parish|livingston|3200|All Other Areas of Livingston Parish|40000|2025-01-01|
+33|Madison Parish|madison|3300|Balance of Parish|35000|2025-01-01|
+34|Morehouse Parish|morehouse|3400|Morehouse Parish Rural|40000|2025-04-01|
+35|Natchitoches Parish|natchitoches|3500|Balance of Parish|40000|2025-01-01|
+36|Orleans Parish|orleans|3600|Sales Tax Parishwide|50000|2025-01-01|3600~Sales Tax Parishwide~50000~parish;3601~French Quarter EDD~50000~special-district~2021-10-01
+37|Ouachita Parish|ouachita|3700|East Ouachita Parish|59900|2026-07-01|
+38|Plaquemines Parish|plaquemines|3800|Parish Wide|52500|2026-07-01|
+39|Pointe Coupee Parish|pointe-coupee|3900|Balance of Pointe Coupee Parish|42500|2025-01-01|
+40|Rapides Parish|rapides|4000|District #3 / all other areas|35000|2025-01-01|
+41|Red River Parish|red-river|4100|Balance of Parish|45000|2025-01-01|
+42|Richland Parish|richland|4200|Balance of Richland Parish|42500|2025-01-01|
+43|Sabine Parish|sabine|4300|Balance of Sabine Parish - School Dist 2|46200|2025-01-01|
+44|St. Bernard Parish|st-bernard|4400|St. Bernard Parish Wide|50000|2025-01-01|
+45|St. Charles Parish|st-charles|4500|St. Charles Parish Wide|50000|2025-01-01|
+46|St. Helena Parish|st-helena|4600|St. Helena Balance of Parish|50000|2025-01-01|
+47|St. James Parish|st-james|4700|Outside Incorporated Municipality Areas|35000|2025-01-01|
+48|St. John the Baptist Parish|st-john-the-baptist|4800|St. John Parish Wide|52500|2025-01-01|
+49|St. Landry Parish|st-landry|4900|All other Areas of St Landry Parish|55500|2026-01-01|
+50|St. Martin Parish|st-martin|5007|District 1|35000|2025-10-01|
+51|St. Mary Parish|st-mary|5103|Wards 1,2,3,4,7 & 10|44500|2025-04-01|
+52|St. Tammany Parish|st-tammany|5200|District No. 3|42500|2026-01-01|
+53|Tangipahoa Parish|tangipahoa|5300|Balance of Tangipahoa Parish|35000|2025-04-01|
+54|Tensas Parish|tensas|5400|Balance of Tensas Parish|57500|2025-01-01|
+55|Terrebonne Parish|terrebonne|5500|Terrebonne Parish|55000|2025-01-01|
+56|Union Parish|union|5600|Balance of Union Parish|50000|2025-01-01|
+57|Vermilion Parish|vermilion|5700|Balance of Vermilion Parish outside Hospital Districts|37500|2025-04-01|
+58|Vernon Parish|vernon|5800|Balance of Vernon Parish|40000|2025-01-01|
+59|Washington Parish|washington|5906|ALL OTHER AREAS OF WASHINGTON PARISH|58300|2025-04-01|
+60|Webster Parish|webster|6000|Balance of Webster Parish outside School Dist #6|30000|2025-01-01|
+61|West Baton Rouge Parish|west-baton-rouge|6100|Parish of W.B.R.|52500|2025-01-01|
+62|West Carroll Parish|west-carroll|6200|West Carroll Outside Oakgrove|55000|2025-01-01|
+63|West Feliciana Parish|west-feliciana|6300|Balance of West Feliciana Parish|45000|2026-10-01|
+64|Winn Parish|winn|6400|Winn Parish Outside the City of Winnfield|40000|2025-01-01|
+`.trim();
+
+function kindOf(raw: string): LouisianaDomicileRecord['kind'] {
+  if (raw === 'parish' || raw === 'municipal' || raw === 'special-district') return raw;
+  fail('INVALID_INPUT', `Invalid Louisiana domicile kind: ${raw}`);
 }
 
-interface ParishSeed {
-  readonly parishCode: string;
+function domicile(seed: {
+  readonly code: string;
   readonly name: string;
-  readonly slug: string;
-  readonly defaultDomicileCode: string;
-  readonly defaultDomicileName: string;
-  readonly localRatePpm: number;
-  readonly effectiveDate: string;
-  readonly extra: readonly LouisianaDomicileRecord[];
+  readonly ppm: number;
+  readonly kind: LouisianaDomicileRecord['kind'];
+  readonly from: string;
+}): LouisianaDomicileRecord {
+  return {
+    domicileCode: seed.code,
+    name: seed.name,
+    localRatePpm: seed.ppm,
+    kind: seed.kind,
+    versions: [openVersion(seed.ppm, seed.from)],
+  };
 }
 
-function p(seed: ParishSeed): LouisianaParishRecord {
-  const base = d(seed.defaultDomicileCode, seed.defaultDomicileName, seed.localRatePpm, 'parish');
-  const seen = new Set(seed.extra.map((row) => row.domicileCode));
-  const domiciles = seen.has(seed.defaultDomicileCode) ? seed.extra : [base, ...seed.extra];
+function parseExtra(raw: string, parishFrom: string): LouisianaDomicileRecord {
+  const parts = raw.split('~');
+  const ppm = Number(parts[2]);
+  if (!Number.isInteger(ppm)) fail('INVALID_INPUT', `Invalid Louisiana domicile rate: ${raw}`);
+  return domicile({
+    code: parts[0] ?? '',
+    name: parts[1] ?? '',
+    ppm,
+    kind: kindOf(parts[3] ?? ''),
+    from: parts[4] ?? parishFrom,
+  });
+}
+
+function parseDomiciles(raw: string, fallback: LouisianaDomicileRecord, parishFrom: string): LouisianaDomicileRecord[] {
+  if (raw.length === 0) return [fallback];
+  const rows = raw.split(';').map((item) => parseExtra(item, parishFrom));
+  return rows.some((row) => row.domicileCode === fallback.domicileCode) ? rows : [fallback, ...rows];
+}
+
+function parishParts(line: string): { readonly parts: string[]; readonly ppm: number; readonly effectiveDate: string } {
+  const parts = line.split('|');
+  const ppm = Number(parts[5]);
+  if (parts.length !== 8 || !Number.isInteger(ppm)) fail('INVALID_INPUT', `Invalid Louisiana parish row: ${line}`);
+  return { parts, ppm, effectiveDate: parts[6] ?? '' };
+}
+
+function field(parts: readonly string[], index: number): string {
+  return parts[index] ?? '';
+}
+
+function parseParish(line: string): LouisianaParishRecord {
+  const row = parishParts(line);
+  const fallback = domicile({
+    code: field(row.parts, 3),
+    name: field(row.parts, 4),
+    ppm: row.ppm,
+    kind: 'parish',
+    from: row.effectiveDate,
+  });
   return {
-    parishCode: seed.parishCode,
-    name: seed.name,
-    slug: seed.slug,
-    defaultDomicileCode: seed.defaultDomicileCode,
-    defaultDomicileName: seed.defaultDomicileName,
-    localRatePpm: seed.localRatePpm,
+    parishCode: field(row.parts, 0),
+    name: field(row.parts, 1),
+    slug: field(row.parts, 2),
+    defaultDomicileCode: field(row.parts, 3),
+    defaultDomicileName: field(row.parts, 4),
+    localRatePpm: row.ppm,
     tableVersion: TABLE_VERSION,
-    effectiveDate: seed.effectiveDate,
-    effectiveFrom: seed.effectiveDate,
+    effectiveDate: row.effectiveDate,
+    effectiveFrom: row.effectiveDate,
     effectiveTo: null,
     source: SRC,
-    versions: [openVersion(seed.localRatePpm, LOCAL_FROM)],
-    domiciles,
+    versions: [openVersion(row.ppm, row.effectiveDate)],
+    domiciles: parseDomiciles(field(row.parts, 7), fallback, row.effectiveDate),
   };
 }
 
 /** All 64 Louisiana parishes. */
-export const LOUISIANA_PARISHES: readonly LouisianaParishRecord[] = [
-  p({
-    parishCode: '01',
-    name: 'Acadia Parish',
-    slug: 'acadia',
-    defaultDomicileCode: '0100',
-    defaultDomicileName: 'Unincorporated Acadia Parish',
-    localRatePpm: 42500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '02',
-    name: 'Allen Parish',
-    slug: 'allen',
-    defaultDomicileCode: '0200',
-    defaultDomicileName: 'Balance of Allen Parish',
-    localRatePpm: 47000,
-    effectiveDate: '2026-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '03',
-    name: 'Ascension Parish',
-    slug: 'ascension',
-    defaultDomicileCode: '0304',
-    defaultDomicileName: 'East Ascension Outside Gonzales or Sorrento',
-    localRatePpm: 45000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '04',
-    name: 'Assumption Parish',
-    slug: 'assumption',
-    defaultDomicileCode: '0400',
-    defaultDomicileName: 'Assumption Parish',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '05',
-    name: 'Avoyelles Parish',
-    slug: 'avoyelles',
-    defaultDomicileCode: '0500',
-    defaultDomicileName: 'Balance of Avoyelles Parish',
-    localRatePpm: 32500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '06',
-    name: 'Beauregard Parish',
-    slug: 'beauregard',
-    defaultDomicileCode: '0600',
-    defaultDomicileName: 'Balance of Beauregard Parish',
-    localRatePpm: 47500,
-    effectiveDate: '2026-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '07',
-    name: 'Bienville Parish',
-    slug: 'bienville',
-    defaultDomicileCode: '0700',
-    defaultDomicileName: 'Balance of Bienville Parish',
-    localRatePpm: 30000,
-    effectiveDate: '2026-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '08',
-    name: 'Bossier Parish',
-    slug: 'bossier',
-    defaultDomicileCode: '0800',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 42500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '09',
-    name: 'Caddo Parish',
-    slug: 'caddo',
-    defaultDomicileCode: '0900',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 33500,
-    effectiveDate: '2025-07-01',
-    extra: [d('0900', 'Balance of Parish', 33500, 'parish'), d('0904', 'Shreveport', 46000, 'municipal')],
-  }),
-  p({
-    parishCode: '10',
-    name: 'Calcasieu Parish',
-    slug: 'calcasieu',
-    defaultDomicileCode: '1008',
-    defaultDomicileName: 'Unincorporated Areas Except Ward 1',
-    localRatePpm: 57500,
-    effectiveDate: '2025-01-01',
-    extra: [d('1001', 'City of Lake Charles', 57500, 'municipal'), d('1002', 'City of Sulphur', 57500, 'municipal'), d('1003', 'Town of Iowa', 57500, 'municipal'), d('1004', 'City of Dequincy', 57500, 'municipal'), d('1005', 'City of Westlake', 57500, 'municipal'), d('1006', 'Town of Vinton', 57500, 'municipal'), d('1007', 'Ward I Only Moss Bluff Gillis & Topsy', 42500, 'special-district'), d('1008', 'Unincorporated Areas Except Ward 1', 57500, 'parish')],
-  }),
-  p({
-    parishCode: '11',
-    name: 'Caldwell Parish',
-    slug: 'caldwell',
-    defaultDomicileCode: '1100',
-    defaultDomicileName: 'Parish Sales',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '12',
-    name: 'Cameron Parish',
-    slug: 'cameron',
-    defaultDomicileCode: '1201',
-    defaultDomicileName: 'Parish Sales',
-    localRatePpm: 0,
-    effectiveDate: '2025-01-01',
-    extra: [d('1201', 'Parish Sales', 0, 'parish')],
-  }),
-  p({
-    parishCode: '13',
-    name: 'Catahoula Parish',
-    slug: 'catahoula',
-    defaultDomicileCode: '1300',
-    defaultDomicileName: 'Parish Sales',
-    localRatePpm: 60000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '14',
-    name: 'Claiborne Parish',
-    slug: 'claiborne',
-    defaultDomicileCode: '1400',
-    defaultDomicileName: 'RURAL',
-    localRatePpm: 36200,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '15',
-    name: 'Concordia Parish',
-    slug: 'concordia',
-    defaultDomicileCode: '1500',
-    defaultDomicileName: 'Parish Sales',
-    localRatePpm: 47500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '16',
-    name: 'De Soto Parish',
-    slug: 'de-soto',
-    defaultDomicileCode: '1600',
-    defaultDomicileName: 'Rural Parishwide',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '17',
-    name: 'East Baton Rouge Parish',
-    slug: 'east-baton-rouge',
-    defaultDomicileCode: '1700',
-    defaultDomicileName: 'East Baton Rouge Parish',
-    localRatePpm: 55000,
-    effectiveDate: '2025-01-01',
-    extra: [d('1700', 'East Baton Rouge Parish', 55000, 'parish'), d('1701', 'City of Baton Rouge EBRP School District', 55000, 'municipal'), d('1702', 'City of Baker Baker School District', 60000, 'municipal'), d('1707', 'City of Baker EBRP School District', 60000, 'municipal'), d('1712', 'City of St George/EBR School Dist', 55000, 'municipal')],
-  }),
-  p({
-    parishCode: '18',
-    name: 'East Carroll Parish',
-    slug: 'east-carroll',
-    defaultDomicileCode: '1800',
-    defaultDomicileName: 'East Carroll Parish Sales',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '19',
-    name: 'East Feliciana Parish',
-    slug: 'east-feliciana',
-    defaultDomicileCode: '1900',
-    defaultDomicileName: 'East Feliciana Parish Wide',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '20',
-    name: 'Evangeline Parish',
-    slug: 'evangeline',
-    defaultDomicileCode: '2007',
-    defaultDomicileName: 'RURAL SALES',
-    localRatePpm: 60000,
-    effectiveDate: '2025-10-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '21',
-    name: 'Franklin Parish',
-    slug: 'franklin',
-    defaultDomicileCode: '2100',
-    defaultDomicileName: 'Rural Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '22',
-    name: 'Grant Parish',
-    slug: 'grant',
-    defaultDomicileCode: '2200',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '23',
-    name: 'Iberia Parish',
-    slug: 'iberia',
-    defaultDomicileCode: '2300',
-    defaultDomicileName: 'Rural Parish',
-    localRatePpm: 42500,
-    effectiveDate: '2025-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '24',
-    name: 'Iberville Parish',
-    slug: 'iberville',
-    defaultDomicileCode: '2400',
-    defaultDomicileName: 'Parishwide excluding City of St. Gabriel & EDD',
-    localRatePpm: 52500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '25',
-    name: 'Jackson Parish',
-    slug: 'jackson',
-    defaultDomicileCode: '2500',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '26',
-    name: 'Jefferson Parish',
-    slug: 'jefferson',
-    defaultDomicileCode: '2600',
-    defaultDomicileName: 'Jefferson Parishwide',
-    localRatePpm: 47500,
-    effectiveDate: '2025-01-01',
-    extra: [d('2600', 'Jefferson Parishwide', 47500, 'parish'), d('2602', 'City of Harahan', 55500, 'municipal')],
-  }),
-  p({
-    parishCode: '27',
-    name: 'Jefferson Davis Parish',
-    slug: 'jefferson-davis',
-    defaultDomicileCode: '2700',
-    defaultDomicileName: 'Jefferson Davis Parish Unincorporated Areas',
-    localRatePpm: 55000,
-    effectiveDate: '2026-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '28',
-    name: 'Lafayette Parish',
-    slug: 'lafayette',
-    defaultDomicileCode: '2800',
-    defaultDomicileName: 'Unincorporated Parish of Lafayette',
-    localRatePpm: 40000,
-    effectiveDate: '2025-10-01',
-    extra: [d('2800', 'Unincorporated Parish of Lafayette', 40000, 'parish'), d('2801', 'City of Lafayette', 40000, 'municipal'), d('2804', 'Town of Youngsville', 55000, 'municipal'), d('2815', 'Downtown Lafayette EDD', 50000, 'special-district')],
-  }),
-  p({
-    parishCode: '29',
-    name: 'Lafourche Parish',
-    slug: 'lafourche',
-    defaultDomicileCode: '2911',
-    defaultDomicileName: 'North Unincorporated Area',
-    localRatePpm: 46500,
-    effectiveDate: '2025-01-01',
-    extra: [d('2911', 'North Unincorporated Area', 46500, 'parish'), d('2912', 'South Unincorporated Area', 54000, 'parish'), d('2901', 'Thibodaux', 53500, 'municipal')],
-  }),
-  p({
-    parishCode: '30',
-    name: 'LaSalle Parish',
-    slug: 'lasalle',
-    defaultDomicileCode: '3000',
-    defaultDomicileName: 'LaSalle Parish Sales',
-    localRatePpm: 30000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '31',
-    name: 'Lincoln Parish',
-    slug: 'lincoln',
-    defaultDomicileCode: '3100',
-    defaultDomicileName: 'Lincoln Balance of Parish',
-    localRatePpm: 37500,
-    effectiveDate: '2026-10-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '32',
-    name: 'Livingston Parish',
-    slug: 'livingston',
-    defaultDomicileCode: '3200',
-    defaultDomicileName: 'All Other Areas of Livingston Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '33',
-    name: 'Madison Parish',
-    slug: 'madison',
-    defaultDomicileCode: '3300',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 35000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '34',
-    name: 'Morehouse Parish',
-    slug: 'morehouse',
-    defaultDomicileCode: '3400',
-    defaultDomicileName: 'Morehouse Parish Rural',
-    localRatePpm: 40000,
-    effectiveDate: '2025-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '35',
-    name: 'Natchitoches Parish',
-    slug: 'natchitoches',
-    defaultDomicileCode: '3500',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '36',
-    name: 'Orleans Parish',
-    slug: 'orleans',
-    defaultDomicileCode: '3600',
-    defaultDomicileName: 'Sales Tax Parishwide',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [d('3600', 'Sales Tax Parishwide', 50000, 'parish'), d('3601', 'French Quarter EDD', 50000, 'special-district')],
-  }),
-  p({
-    parishCode: '37',
-    name: 'Ouachita Parish',
-    slug: 'ouachita',
-    defaultDomicileCode: '3700',
-    defaultDomicileName: 'East Ouachita Parish',
-    localRatePpm: 59900,
-    effectiveDate: '2026-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '38',
-    name: 'Plaquemines Parish',
-    slug: 'plaquemines',
-    defaultDomicileCode: '3800',
-    defaultDomicileName: 'Parish Wide',
-    localRatePpm: 52500,
-    effectiveDate: '2026-07-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '39',
-    name: 'Pointe Coupee Parish',
-    slug: 'pointe-coupee',
-    defaultDomicileCode: '3900',
-    defaultDomicileName: 'Balance of Pointe Coupee Parish',
-    localRatePpm: 42500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '40',
-    name: 'Rapides Parish',
-    slug: 'rapides',
-    defaultDomicileCode: '4000',
-    defaultDomicileName: 'District #3 / all other areas',
-    localRatePpm: 35000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '41',
-    name: 'Red River Parish',
-    slug: 'red-river',
-    defaultDomicileCode: '4100',
-    defaultDomicileName: 'Balance of Parish',
-    localRatePpm: 45000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '42',
-    name: 'Richland Parish',
-    slug: 'richland',
-    defaultDomicileCode: '4200',
-    defaultDomicileName: 'Balance of Richland Parish',
-    localRatePpm: 42500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '43',
-    name: 'Sabine Parish',
-    slug: 'sabine',
-    defaultDomicileCode: '4300',
-    defaultDomicileName: 'Balance of Sabine Parish - School Dist 2',
-    localRatePpm: 46200,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '44',
-    name: 'St. Bernard Parish',
-    slug: 'st-bernard',
-    defaultDomicileCode: '4400',
-    defaultDomicileName: 'St. Bernard Parish Wide',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '45',
-    name: 'St. Charles Parish',
-    slug: 'st-charles',
-    defaultDomicileCode: '4500',
-    defaultDomicileName: 'St. Charles Parish Wide',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '46',
-    name: 'St. Helena Parish',
-    slug: 'st-helena',
-    defaultDomicileCode: '4600',
-    defaultDomicileName: 'St. Helena Balance of Parish',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '47',
-    name: 'St. James Parish',
-    slug: 'st-james',
-    defaultDomicileCode: '4700',
-    defaultDomicileName: 'Outside Incorporated Municipality Areas',
-    localRatePpm: 35000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '48',
-    name: 'St. John the Baptist Parish',
-    slug: 'st-john-the-baptist',
-    defaultDomicileCode: '4800',
-    defaultDomicileName: 'St. John Parish Wide',
-    localRatePpm: 52500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '49',
-    name: 'St. Landry Parish',
-    slug: 'st-landry',
-    defaultDomicileCode: '4900',
-    defaultDomicileName: 'All other Areas of St Landry Parish',
-    localRatePpm: 55500,
-    effectiveDate: '2026-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '50',
-    name: 'St. Martin Parish',
-    slug: 'st-martin',
-    defaultDomicileCode: '5007',
-    defaultDomicileName: 'District 1',
-    localRatePpm: 35000,
-    effectiveDate: '2025-10-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '51',
-    name: 'St. Mary Parish',
-    slug: 'st-mary',
-    defaultDomicileCode: '5103',
-    defaultDomicileName: 'Wards 1,2,3,4,7 & 10',
-    localRatePpm: 44500,
-    effectiveDate: '2025-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '52',
-    name: 'St. Tammany Parish',
-    slug: 'st-tammany',
-    defaultDomicileCode: '5200',
-    defaultDomicileName: 'District No. 3',
-    localRatePpm: 42500,
-    effectiveDate: '2026-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '53',
-    name: 'Tangipahoa Parish',
-    slug: 'tangipahoa',
-    defaultDomicileCode: '5300',
-    defaultDomicileName: 'Balance of Tangipahoa Parish',
-    localRatePpm: 35000,
-    effectiveDate: '2025-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '54',
-    name: 'Tensas Parish',
-    slug: 'tensas',
-    defaultDomicileCode: '5400',
-    defaultDomicileName: 'Balance of Tensas Parish',
-    localRatePpm: 57500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '55',
-    name: 'Terrebonne Parish',
-    slug: 'terrebonne',
-    defaultDomicileCode: '5500',
-    defaultDomicileName: 'Terrebonne Parish',
-    localRatePpm: 55000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '56',
-    name: 'Union Parish',
-    slug: 'union',
-    defaultDomicileCode: '5600',
-    defaultDomicileName: 'Balance of Union Parish',
-    localRatePpm: 50000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '57',
-    name: 'Vermilion Parish',
-    slug: 'vermilion',
-    defaultDomicileCode: '5700',
-    defaultDomicileName: 'Balance of Vermilion Parish outside Hospital Districts',
-    localRatePpm: 37500,
-    effectiveDate: '2025-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '58',
-    name: 'Vernon Parish',
-    slug: 'vernon',
-    defaultDomicileCode: '5800',
-    defaultDomicileName: 'Balance of Vernon Parish',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '59',
-    name: 'Washington Parish',
-    slug: 'washington',
-    defaultDomicileCode: '5906',
-    defaultDomicileName: 'ALL OTHER AREAS OF WASHINGTON PARISH',
-    localRatePpm: 58300,
-    effectiveDate: '2025-04-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '60',
-    name: 'Webster Parish',
-    slug: 'webster',
-    defaultDomicileCode: '6000',
-    defaultDomicileName: 'Balance of Webster Parish outside School Dist #6',
-    localRatePpm: 30000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '61',
-    name: 'West Baton Rouge Parish',
-    slug: 'west-baton-rouge',
-    defaultDomicileCode: '6100',
-    defaultDomicileName: 'Parish of W.B.R.',
-    localRatePpm: 52500,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '62',
-    name: 'West Carroll Parish',
-    slug: 'west-carroll',
-    defaultDomicileCode: '6200',
-    defaultDomicileName: 'West Carroll Outside Oakgrove',
-    localRatePpm: 55000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '63',
-    name: 'West Feliciana Parish',
-    slug: 'west-feliciana',
-    defaultDomicileCode: '6300',
-    defaultDomicileName: 'Balance of West Feliciana Parish',
-    localRatePpm: 45000,
-    effectiveDate: '2026-10-01',
-    extra: [],
-  }),
-  p({
-    parishCode: '64',
-    name: 'Winn Parish',
-    slug: 'winn',
-    defaultDomicileCode: '6400',
-    defaultDomicileName: 'Winn Parish Outside the City of Winnfield',
-    localRatePpm: 40000,
-    effectiveDate: '2025-01-01',
-    extra: [],
-  }),
-];
+export const LOUISIANA_PARISHES: readonly LouisianaParishRecord[] = PARISH_TABLE.split('\n').map(parseParish);

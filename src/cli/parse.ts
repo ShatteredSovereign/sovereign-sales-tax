@@ -1,11 +1,14 @@
 /** Strict CLI flag parser. Unknown flags fail closed. */
+import { readRegularFileUtf8 } from '../store/atomic.ts';
 
+/** Parsed argv: command name, flags, and leftover positionals. */
 export interface ParsedCli {
   readonly command: string | undefined;
   readonly flags: ReadonlyMap<string, string | true>;
   readonly positionals: readonly string[];
 }
 
+/** CLI usage error that maps to exit code 2. */
 export class CliUsageError extends Error {
   public constructor(message: string) {
     super(message);
@@ -13,15 +16,38 @@ export class CliUsageError extends Error {
   }
 }
 
-const BOOLEAN_FLAGS = new Set(['help', 'version', 'json', 'late']);
+const BOOLEAN_FLAGS = new Set(['help', 'version', 'json', 'late', 'all', 'peek']);
 
 const KNOWN = new Set([
   'help', 'version', 'json', 'dir', 'client-id', 'engagement-id', 'name', 'year',
   'state', 'parish', 'domicile', 'date', 'amount-cents', 'as-of', 'window',
   'customer', 'number', 'reason', 'issued', 'expires', 'certificate-id',
-  'period', 'frequency', 'timely', 'late', 'due-date', 'filed-date', 'days-late',
-  'out', 'from-year', 'to-year', 'sales', 'purchases', 'exported-at',
+  'period', 'frequency', 'timely', 'late', 'due-date', 'filed-date', 'paid-date',
+  'days-late', 'out', 'from-year', 'to-year', 'sales', 'purchases', 'exported-at',
+  'all', 'peek', 'type', 'title', 'summary',
 ]);
+
+/** Injected stdout/stderr writers for the CLI. */
+export interface CliIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+}
+
+/** Prints JSON or a fallback string. */
+export function emit(io: CliIo, json: boolean, value: unknown, text: string): void {
+  io.stdout(json ? JSON.stringify(value, null, 2) : text);
+}
+
+/** Parses an integer flag. */
+export function parseIntFlag(raw: string, label: string): number {
+  if (!/^-?\d+$/.test(raw)) throw new CliUsageError(`${label} must be an integer.`);
+  return Number(raw);
+}
+
+/** Reads a JSON file of records. */
+export function readJsonFile(path: string): unknown {
+  return JSON.parse(readRegularFileUtf8(path)) as unknown;
+}
 
 function shortFlag(token: string, i: number): { key: string; value: string | true; next: number } | undefined {
   if (token === '-h') return { key: 'help', value: true, next: i };
@@ -29,16 +55,29 @@ function shortFlag(token: string, i: number): { key: string; value: string | tru
   return undefined;
 }
 
-function timelyFlag(argv: readonly string[], i: number, eqValue: string | undefined): { key: string; value: string | true; next: number } {
-  if (eqValue !== undefined) return { key: 'timely', value: eqValue, next: i };
+function booleanValue(name: string, raw: string): string {
+  if (raw === 'true' || raw === 'false') return raw;
+  throw new CliUsageError(`--${name} must be true or false.`);
+}
+
+function valuedBoolean(
+  argv: readonly string[],
+  i: number,
+  name: string,
+  eqValue: string | undefined,
+): { key: string; value: string | true; next: number } {
+  if (eqValue !== undefined) return { key: name, value: booleanValue(name, eqValue), next: i };
   const next = argv[i + 1];
-  if (next === 'true' || next === 'false') return { key: 'timely', value: next, next: i + 1 };
-  return { key: 'timely', value: true, next: i };
+  if (next === 'true' || next === 'false') return { key: name, value: next, next: i + 1 };
+  if (next !== undefined && !next.startsWith('-')) {
+    throw new CliUsageError(`--${name} must be true or false.`);
+  }
+  return { key: name, value: true, next: i };
 }
 
 function valuedFlag(argv: readonly string[], i: number, body: string): { key: string; value: string | true; next: number } {
-  if (body === 'timely') return timelyFlag(argv, i, undefined);
-  if (!KNOWN.has(body) || BOOLEAN_FLAGS.has(body)) return { key: body, value: true, next: i };
+  if (body === 'timely' || BOOLEAN_FLAGS.has(body)) return valuedBoolean(argv, i, body, undefined);
+  if (!KNOWN.has(body)) return { key: body, value: true, next: i };
   const next = argv[i + 1];
   if (next === undefined || next.startsWith('-')) throw new CliUsageError(`Flag --${body} requires a value.`);
   return { key: body, value: next, next: i + 1 };
@@ -53,7 +92,9 @@ function readFlag(argv: readonly string[], i: number): { key: string; value: str
   const eq = body.indexOf('=');
   if (eq >= 0) {
     const key = body.slice(0, eq);
-    if (key === 'timely') return timelyFlag(argv, i, body.slice(eq + 1));
+    if (key === 'timely' || key === 'late' || BOOLEAN_FLAGS.has(key)) {
+      return valuedBoolean(argv, i, key, body.slice(eq + 1));
+    }
     return { key, value: body.slice(eq + 1), next: i };
   }
   return valuedFlag(argv, i, body);
@@ -98,9 +139,15 @@ export function optionalFlag(flags: ReadonlyMap<string, string | true>, name: st
   return typeof value === 'string' ? value : undefined;
 }
 
+function flagIsFalse(raw: string | true | undefined): boolean {
+  return raw === 'false';
+}
+
 /** Parses --timely / --late into a boolean. Defaults to timely. */
 export function parseTimelyFlag(flags: ReadonlyMap<string, string | true>): boolean {
-  if (flags.get('late') === true) return false;
+  const late = flags.get('late');
+  if (late === true || late === 'true') return false;
+  if (flagIsFalse(late)) return true;
   const raw = flags.get('timely');
   if (raw === undefined || raw === true || raw === 'true') return true;
   if (raw === 'false') return false;

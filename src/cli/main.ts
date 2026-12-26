@@ -1,49 +1,43 @@
-/** CLI dispatcher. Unknown commands and flags exit 2. */
+/**
+ * CLI dispatcher. Unknown commands and flags exit 2.
+ * check-update is manual and prints a local changelog delta when an update exists.
+ */
+import { computeChangelogDelta } from '../changelog/delta.ts';
+import { formatChangelogDelta } from '../changelog/format.ts';
+import { readLocalChangelogMarkdown } from '../changelog/load.ts';
 import { SalesTaxError } from '../core/errors.ts';
-import { PACKAGE_NAME, PACKAGE_VERSION } from '../version.ts';
-import { checkForUpdate } from './check-update.ts';
-import { cmdCalc, cmdInit, cmdRate } from './commands-core.ts';
-import {
-  cmdCertAdd,
-  cmdExportArchive,
-  cmdExportGl,
-  cmdNexus,
-  cmdReturnPrep,
-  cmdRollover,
-} from './commands-file.ts';
+import { PACKAGE_NAME, PACKAGE_VERSION, packageBanner } from '../version.ts';
+import { checkForUpdate, type CheckUpdateResult } from './check-update.ts';
 import { helpText } from './help.ts';
-import type { CliIo } from './io.ts';
-import { assertKnownFlags, CliUsageError, parseArgv } from './parse.ts';
+import { assertKnownFlags, CliUsageError, parseArgv, type CliIo } from './parse.ts';
+import { commandHandler } from './registry.ts';
+
+function localDelta(toVersion: string) {
+  const markdown = readLocalChangelogMarkdown(undefined, process.cwd()) ?? '';
+  return computeChangelogDelta(markdown, PACKAGE_VERSION, toVersion);
+}
+
+function statusLine(result: CheckUpdateResult): string {
+  if (result.status === 'unpublished') return 'No published version was found on npm.';
+  if (result.updateAvailable) return `Update available: ${result.latestVersion ?? ''}`;
+  return `${packageBanner()} is up to date.`;
+}
+
+function printCheckUpdate(result: CheckUpdateResult, json: boolean, io: CliIo): void {
+  const delta = localDelta(result.latestVersion ?? PACKAGE_VERSION);
+  if (json) {
+    io.stdout(JSON.stringify({ ...result, changelogDelta: delta }, null, 2));
+    return;
+  }
+  if (result.status === 'error') io.stderr(`Could not check for updates: ${result.error ?? 'unknown error'}`);
+  else io.stdout(statusLine(result));
+  if (result.updateAvailable) io.stdout(formatChangelogDelta(delta, 'text').trimEnd());
+}
 
 async function cmdCheckUpdate(flags: ReadonlyMap<string, string | true>, io: CliIo): Promise<number> {
   const result = await checkForUpdate({ packageName: PACKAGE_NAME, currentVersion: PACKAGE_VERSION });
-  if (flags.get('json') === true) io.stdout(JSON.stringify(result, null, 2));
-  else if (result.status === 'error') io.stderr(`Could not check for updates: ${result.error ?? 'unknown error'}`);
-  else if (result.status === 'unpublished') io.stdout('No published version was found on npm.');
-  else if (result.updateAvailable) io.stdout(`Update available: ${result.latestVersion ?? ''}`);
-  else io.stdout(`${PACKAGE_NAME} ${PACKAGE_VERSION} is up to date.`);
+  printCheckUpdate(result, flags.get('json') === true, io);
   return result.status === 'error' ? 2 : 0;
-}
-
-type CommandHandler = (flags: ReadonlyMap<string, string | true>, io: CliIo) => number | Promise<number>;
-
-const COMMANDS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHandler>([
-  ['init', cmdInit],
-  ['rate', cmdRate],
-  ['calc', cmdCalc],
-  ['nexus', cmdNexus],
-  ['cert-add', cmdCertAdd],
-  ['return-prep', cmdReturnPrep],
-  ['export-gl', cmdExportGl],
-  ['rollover', cmdRollover],
-  ['export-client-archive', cmdExportArchive],
-  ['check-update', cmdCheckUpdate],
-]);
-
-function dispatch(command: string, flags: ReadonlyMap<string, string | true>, io: CliIo): number | Promise<number> {
-  const handler = COMMANDS.get(command);
-  if (!handler) throw new CliUsageError(`Unknown command: ${command}`);
-  return handler(flags, io);
 }
 
 function wantsVersion(command: string | undefined, flags: ReadonlyMap<string, string | true>): boolean {
@@ -67,20 +61,26 @@ function exitForError(err: unknown, io: CliIo): number {
   return 1;
 }
 
+async function runParsed(argv: readonly string[], io: CliIo): Promise<number> {
+  const parsed = parseArgv(argv);
+  assertKnownFlags(parsed.flags);
+  if (wantsVersion(parsed.command, parsed.flags)) {
+    io.stdout(packageBanner());
+    return 0;
+  }
+  if (wantsHelp(parsed.command, parsed.flags)) {
+    io.stdout(helpText());
+    return 0;
+  }
+  const handler = commandHandler(parsed.command ?? '', cmdCheckUpdate);
+  if (!handler) throw new CliUsageError(`Unknown command: ${parsed.command ?? ''}`);
+  return await handler(parsed.flags, io);
+}
+
 /** Runs the CLI and returns an exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   try {
-    const parsed = parseArgv(argv);
-    assertKnownFlags(parsed.flags);
-    if (wantsVersion(parsed.command, parsed.flags)) {
-      io.stdout(`${PACKAGE_NAME} ${PACKAGE_VERSION}`);
-      return 0;
-    }
-    if (wantsHelp(parsed.command, parsed.flags)) {
-      io.stdout(helpText());
-      return 0;
-    }
-    return await dispatch(parsed.command ?? '', parsed.flags, io);
+    return await runParsed(argv, io);
   } catch (err) {
     return exitForError(err, io);
   }

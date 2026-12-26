@@ -1,11 +1,13 @@
 /** Return worksheet types. All money fields are integer cents. */
 import type { FilingFrequency } from '../store/types.ts';
 
+/** Exempt sales total for one reason code. */
 export interface ExemptBucket {
   readonly reasonCode: string;
   readonly amountCents: number;
 }
 
+/** One Louisiana parish schedule line on a return. */
 export interface ParishScheduleLine {
   readonly parish: string;
   readonly domicileCode: string;
@@ -15,11 +17,13 @@ export interface ParishScheduleLine {
   readonly localTaxCents: number;
 }
 
+/** Certificate diagnostic attached to a blocked exempt sale. */
 export interface CertificateDiagnostic {
   readonly saleId: string;
   readonly code: string;
 }
 
+/** Prepared return totals in integer cents. */
 export interface ReturnWorksheet {
   readonly form: 'LA-R-1029' | 'LA-PARISH-EFILE' | 'GENERIC-STATE-LOCAL';
   readonly clientId: string;

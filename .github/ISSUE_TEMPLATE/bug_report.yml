@@ -1,0 +1,11 @@
+name: Bug Report
+description: Report a defect, filing discrepancy, or security/invariant violation
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and exact steps to reproduce.
+    validations:
+      required: true

@@ -5,6 +5,7 @@
 import { computeLineTaxCents } from '../rates/compute.ts';
 import type { PurchaseRecord } from '../store/types.ts';
 
+/** State and local use-tax amounts after credit allocation. */
 export interface UseTaxSplit {
   readonly stateUseTaxCents: number;
   readonly localUseTaxCents: number;

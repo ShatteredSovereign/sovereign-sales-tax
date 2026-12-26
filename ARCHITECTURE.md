@@ -10,6 +10,7 @@
 6. **`src/returns/`**: Period worksheets, vendor compensation, Markdown/CSV export.
 7. **`src/bridge/`**: Balanced `sovereign.accounting.aje.v1` remittance journals.
 8. **`src/cli/`**: Fail-closed `sst` command line.
+9. **`src/changelog/`**: Local Keep a Changelog delta aggregation and dismissible What's New state. Zero phone-home; vault paths are refused.
 
 ## Invariants
 
@@ -17,6 +18,7 @@
 - Combined tax is the sum of independently rounded components.
 - Credit memos use signed cents and half-away-from-zero rounding.
 - Louisiana R-1029 net due is state sales tax + state use tax − vendor compensation + state penalty.
-- Unknown CLI flags exit 2.
+- Unknown CLI flags and invalid boolean values exit 2.
+- Vendor compensation requires timely filing and timely payment when `paidDate` is supplied.
 - Filed returns are immutable across YoY rollover.
 - Library modules do not call `process.exit()`.

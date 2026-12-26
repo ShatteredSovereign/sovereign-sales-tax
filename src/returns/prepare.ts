@@ -3,11 +3,12 @@ import { fail } from '../core/errors.ts';
 import { calendarMonthKey } from '../core/dates.ts';
 import type { ClientStore, FilingFrequency } from '../store/types.ts';
 import { accumulateSale, emptyAcc, type Accumulators } from './accumulate.ts';
-import { computeDelinquentPenaltyCents, resolveDaysLate } from './penalty.ts';
+import { computeDelinquentPenaltyCents, paymentIsTimely, resolveDaysLate } from './penalty.ts';
 import type { ExemptBucket, ReturnWorksheet } from './types.ts';
 import { useTaxForPurchase } from './use-tax.ts';
 import { computeVendorCompensationByMonth, LA_STATE_VENDOR_COMP } from './vendor-comp.ts';
 
+/** Inputs required to prepare a period return worksheet. */
 export interface PrepareReturnInput {
   readonly store: ClientStore;
   readonly periodKey: string;
@@ -18,6 +19,7 @@ export interface PrepareReturnInput {
   readonly periodEnd: string;
   readonly dueDate?: string;
   readonly filedDate?: string;
+  readonly paidDate?: string;
   readonly daysLate?: number;
 }
 
@@ -48,9 +50,16 @@ function monthlyBuckets(map: Map<string, number>): { month: string; taxDueCents:
   return [...map.entries()].map(([month, taxDueCents]) => ({ month, taxDueCents }));
 }
 
+function filingIsTimely(input: PrepareReturnInput, daysLate: number): boolean {
+  if (!input.timely) return false;
+  if (input.paidDate === undefined) return daysLate === 0;
+  if (input.dueDate === undefined || input.filedDate === undefined) return daysLate === 0;
+  return input.filedDate <= input.dueDate;
+}
+
 function laVendor(input: PrepareReturnInput, monthly: Map<string, number>, daysLate: number): number {
   if (input.state !== 'LA') return 0;
-  const timely = input.timely && daysLate === 0;
+  const timely = filingIsTimely(input, daysLate) && paymentIsTimely(input);
   return computeVendorCompensationByMonth({
     monthly: monthlyBuckets(monthly),
     timely,

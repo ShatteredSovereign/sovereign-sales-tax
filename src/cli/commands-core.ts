@@ -3,8 +3,7 @@ import { computeLineTaxCents } from '../rates/compute.ts';
 import { resolveRate } from '../rates/lookup.ts';
 import { formatCents } from '../core/money.ts';
 import { defaultStoreDir, initClientStore } from '../store/vault.ts';
-import { emit, parseIntFlag, type CliIo } from './io.ts';
-import { optionalFlag, requireFlag } from './parse.ts';
+import { emit, optionalFlag, parseIntFlag, requireFlag, type CliIo } from './parse.ts';
 
 function storeDir(flags: ReadonlyMap<string, string | true>): string {
   return optionalFlag(flags, 'dir') ?? defaultStoreDir(process.cwd());

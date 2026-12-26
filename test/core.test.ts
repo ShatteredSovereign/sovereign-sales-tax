@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkForUpdate, isNewerVersion } from '../src/cli/check-update.ts';
-import { canonicalJson } from '../src/core/canonical.ts';
+import { canonicalEqual, canonicalJson } from '../src/core/canonical.ts';
+import { isCurrentPackageVersion, packageBanner, tableReleaseLabel } from '../src/version.ts';
 import { addCalendarMonths, isIsoDate } from '../src/core/dates.ts';
 import { encodeCsv, formatCents, percentToPpm } from '../src/core/money.ts';
 import { evaluateExemption } from '../src/certificates/evaluate.ts';
@@ -27,6 +28,10 @@ describe('core money, dates, canonical, and update helpers', () => {
 
   it('canonicalizes objects with sorted keys', () => {
     assert.equal(canonicalJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
+    assert.equal(canonicalEqual({ b: 1, a: 2 }, { a: 2, b: 1 }), true);
+    assert.equal(packageBanner(), 'sovereign-sales-tax 0.1.1');
+    assert.equal(isCurrentPackageVersion('0.1.1'), true);
+    assert.equal(tableReleaseLabel(), '2026.12.26 (2026-12-26)');
   });
 
   it('compares semver and interprets a mocked registry', async () => {

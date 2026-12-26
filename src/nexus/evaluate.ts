@@ -3,32 +3,51 @@ import { calendarYearStart, dateInRange, rollingTwelveMonthStart } from '../core
 import { fail } from '../core/errors.ts';
 import { NEXUS_THRESHOLDS, type NexusThresholdRecord } from './thresholds-data.ts';
 
+/** Per-state flags that decide which receipts count toward nexus. */
 export interface NexusInclusionRule {
   readonly state: string;
+  readonly includeMarketplace: boolean;
+  readonly includeResale: boolean;
+  readonly includeExempt: boolean;
   readonly includeMarketplaceSales: boolean;
   readonly includeExemptResale: boolean;
 }
 
-const DEFAULT_INCLUSION: Omit<NexusInclusionRule, 'state'> = {
-  includeMarketplaceSales: true,
-  includeExemptResale: true,
-};
+export type NexusInclusionOverride = Partial<Omit<NexusInclusionRule, 'state'>>;
 
-/** Colorado excludes marketplace-facilitated and wholesale/exempt-resale receipts from the economic-nexus base. */
-const INCLUSION_BY_STATE = new Map<string, NexusInclusionRule>([
-  ['CO', { state: 'CO', includeMarketplaceSales: false, includeExemptResale: false }],
-  ['LA', { state: 'LA', includeMarketplaceSales: true, includeExemptResale: true }],
-  ['TX', { state: 'TX', includeMarketplaceSales: true, includeExemptResale: true }],
-]);
+/** Window and optional inclusion overrides for one-state nexus evaluation. */
+export interface NexusStateOptions {
+  readonly window: NexusWindow;
+  readonly inclusion?: NexusInclusionOverride;
+}
 
-/** Returns inclusion flags for a destination state. */
-export function inclusionFor(state: string): NexusInclusionRule {
-  return INCLUSION_BY_STATE.get(state) ?? { state, ...DEFAULT_INCLUSION };
+function aliases(rule: Omit<NexusInclusionRule, 'state' | 'includeMarketplaceSales' | 'includeExemptResale'> & { state: string }): NexusInclusionRule {
+  return {
+    ...rule,
+    includeMarketplaceSales: rule.includeMarketplace,
+    includeExemptResale: rule.includeResale,
+  };
+}
+
+function pickFlag(primary: boolean | undefined, alias: boolean | undefined, fallback: boolean): boolean {
+  return primary ?? alias ?? fallback;
+}
+
+/** Returns inclusion flags for a destination state, with optional caller overrides. */
+export function inclusionFor(state: string, override?: NexusInclusionOverride): NexusInclusionRule {
+  const row = getNexusThreshold(state);
+  return aliases({
+    state: row.state,
+    includeMarketplace: pickFlag(override?.includeMarketplace, override?.includeMarketplaceSales, row.includeMarketplace),
+    includeResale: pickFlag(override?.includeResale, override?.includeExemptResale, row.includeResale),
+    includeExempt: override?.includeExempt ?? row.includeExempt,
+  });
 }
 
 function saleIncluded(sale: NexusSale, rule: NexusInclusionRule): boolean {
-  if (sale.isMarketplaceFacilitator === true && !rule.includeMarketplaceSales) return false;
-  if (sale.isExemptResale === true && !rule.includeExemptResale) return false;
+  if (sale.isMarketplaceFacilitator === true && !rule.includeMarketplace) return false;
+  if (sale.isExemptResale === true && !rule.includeResale) return false;
+  if (sale.isExempt === true && !rule.includeExempt) return false;
   return true;
 }
 
@@ -42,14 +61,17 @@ export const NEXUS_STATUS_ALIASES: Readonly<Record<LegacyNexusStatus, NexusStatu
   NO_SALES_TAX: 'NO_STATE_SALES_TAX',
 };
 
+/** One destination sale considered by the economic-nexus monitor. */
 export interface NexusSale {
   readonly date: string;
   readonly destinationState: string;
   readonly amountCents: number;
   readonly isMarketplaceFacilitator?: boolean;
   readonly isExemptResale?: boolean;
+  readonly isExempt?: boolean;
 }
 
+/** Nexus status and ratios for one destination state. */
 export interface NexusEvaluation {
   readonly state: string;
   readonly window: NexusWindow;
@@ -66,6 +88,7 @@ export interface NexusEvaluation {
 
 const BY_STATE = new Map(NEXUS_THRESHOLDS.map((row) => [row.state, row]));
 const APPROACHING_BPS = 8_000;
+const BPS_SCALE = 10_000n;
 const AK_ARSSTC_CENTS = 10_000_000;
 
 /** Returns the nexus threshold row for a state. */
@@ -82,7 +105,7 @@ function windowBounds(asOf: string, window: NexusWindow): { start: string; end: 
 
 function ratioBps(actual: number, threshold: number | null): number | null {
   if (threshold === null || threshold <= 0) return null;
-  return Number((BigInt(actual) * 10_000n) / BigInt(threshold));
+  return Number((BigInt(actual) * BPS_SCALE) / BigInt(threshold));
 }
 
 function triggered(threshold: NexusThresholdRecord, salesCents: number, tx: number): boolean {
@@ -118,15 +141,18 @@ function warningsFor(state: string, salesCents: number): string[] {
   return [];
 }
 
-/** Evaluates one destination state for a measurement window. */
-export function evaluateNexusState(
-  sales: readonly NexusSale[],
-  state: string,
-  asOf: string,
-  window: NexusWindow,
-): NexusEvaluation {
-  const threshold = getNexusThreshold(state);
-  const inclusion = inclusionFor(threshold.state);
+function resolveWindow(window: NexusWindow | NexusStateOptions): NexusStateOptions {
+  return typeof window === 'string' ? { window } : window;
+}
+
+function accumulateState(input: {
+  readonly sales: readonly NexusSale[];
+  readonly threshold: NexusThresholdRecord;
+  readonly asOf: string;
+  readonly window: NexusWindow;
+  readonly inclusion: NexusInclusionRule;
+}): { salesCents: number; grossCents: number; transactionCount: number } {
+  const { sales, threshold, asOf, window, inclusion } = input;
   const { start, end } = windowBounds(asOf, window);
   let salesCents = 0;
   let grossCents = 0;
@@ -139,25 +165,39 @@ export function evaluateNexusState(
     salesCents += sale.amountCents;
     transactionCount += 1;
   }
-  const salesRatioBps = ratioBps(salesCents, threshold.salesThresholdCents);
-  const transactionRatioBps = ratioBps(transactionCount, threshold.transactionThreshold);
+  return { salesCents, grossCents, transactionCount };
+}
+
+/** Evaluates one destination state for a measurement window. */
+export function evaluateNexusState(
+  sales: readonly NexusSale[],
+  state: string,
+  asOf: string,
+  window: NexusWindow | NexusStateOptions,
+): NexusEvaluation {
+  const options = resolveWindow(window);
+  const threshold = getNexusThreshold(state);
+  const inclusion = inclusionFor(threshold.state, options.inclusion);
+  const totals = accumulateState({ sales, threshold, asOf, window: options.window, inclusion });
+  const salesRatioBps = ratioBps(totals.salesCents, threshold.salesThresholdCents);
+  const transactionRatioBps = ratioBps(totals.transactionCount, threshold.transactionThreshold);
   return {
     state: threshold.state,
-    window,
+    window: options.window,
     asOf,
-    salesCents,
-    transactionCount,
+    salesCents: totals.salesCents,
+    transactionCount: totals.transactionCount,
     salesThresholdCents: threshold.salesThresholdCents,
     transactionThreshold: threshold.transactionThreshold,
     salesRatioBps,
     transactionRatioBps,
     status: statusOf(threshold, {
-      salesCents,
-      tx: transactionCount,
+      salesCents: totals.salesCents,
+      tx: totals.transactionCount,
       salesBps: salesRatioBps,
       txBps: transactionRatioBps,
     }),
-    warnings: warningsFor(threshold.state, threshold.state === 'AK' ? grossCents : salesCents),
+    warnings: warningsFor(threshold.state, threshold.state === 'AK' ? totals.grossCents : totals.salesCents),
   };
 }
 
@@ -166,6 +206,12 @@ export function evaluateNexus(
   sales: readonly NexusSale[],
   asOf: string,
   window: NexusWindow,
+  inclusion?: NexusInclusionOverride,
 ): readonly NexusEvaluation[] {
-  return NEXUS_THRESHOLDS.map((row) => evaluateNexusState(sales, row.state, asOf, window));
+  return NEXUS_THRESHOLDS.map((row) => evaluateNexusState(
+    sales,
+    row.state,
+    asOf,
+    inclusion === undefined ? window : { window, inclusion },
+  ));
 }

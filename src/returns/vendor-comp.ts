@@ -1,6 +1,7 @@
 /** Timely-filing vendor compensation. Integer ppm math with statutory caps. */
 import { applyRatePpm, assertSafeCents } from '../core/money.ts';
 
+/** Vendor-compensation rate and monthly cap for one jurisdiction. */
 export interface VendorCompRule {
   readonly jurisdiction: string;
   readonly ratePpm: number;
@@ -8,6 +9,7 @@ export interface VendorCompRule {
   readonly source: string;
 }
 
+/** State tax due for one calendar month. */
 export interface MonthlyTaxBucket {
   readonly month: string;
   readonly taxDueCents: number;
