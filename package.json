@@ -1,0 +1,79 @@
+{
+  "name": "sovereign-sales-tax",
+  "version": "0.1.0",
+  "description": "Standalone local-first multi-state and Louisiana parish sales and use tax engine for Sovereign Suite. Built with Grok Build.",
+  "license": "MIT",
+  "author": {
+    "name": "Tyler Tolbert",
+    "url": "https://github.com/ShatteredSovereign"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-sales-tax.git"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-sales-tax#readme",
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-sales-tax/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sovereign-sales-tax": "dist/cli/bin.js",
+    "sst": "dist/cli/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "!**/*.map",
+    "!**/*.tsbuildinfo"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "sales-tax",
+    "use-tax",
+    "louisiana",
+    "parish",
+    "economic-nexus",
+    "exemption-certificate",
+    "r-1029",
+    "parish-e-file",
+    "local-first",
+    "zero-dependency",
+    "grok build",
+    "typescript",
+    "cli"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/lcov-to-summary.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
+    "data-guard": "node scripts/data-guard.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
+    "prepack": "npm run build"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

@@ -1,0 +1,20 @@
+# Architecture — sovereign-sales-tax
+
+## Layer Boundaries
+
+1. **`src/core/`**: Integer-cent money math, ISO dates, canonical JSON / SHA-256, structured errors.
+2. **`src/rates/`**: Versioned state and Louisiana parish tables, lookup, and `computeLineTaxCents`.
+3. **`src/nexus/`**: Economic nexus thresholds and SAFE / APPROACHING / TRIGGERED evaluation.
+4. **`src/certificates/`**: Exemption certificate evaluation on the transaction date.
+5. **`src/store/`**: Atomic JSON client files, YoY rollover, and SHA-256 client-binder archives.
+6. **`src/returns/`**: Period worksheets, vendor compensation, Markdown/CSV export.
+7. **`src/bridge/`**: Balanced `sovereign.accounting.aje.v1` remittance journals.
+8. **`src/cli/`**: Fail-closed `sst` command line.
+
+## Invariants
+
+- All money is integer US cents. Rates are integer ppm.
+- Combined tax is the sum of independently rounded components.
+- Unknown CLI flags exit 2.
+- Filed returns are immutable across YoY rollover.
+- Library modules do not call `process.exit()`.
