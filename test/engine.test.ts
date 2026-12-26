@@ -70,6 +70,7 @@ describe('certificates, returns, GL, rollover, archive', () => {
           customerId: 'CUST',
           certificateId: 'C1',
           exemptionReason: 'RESALE',
+          purchasePurpose: 'resale',
         },
       );
       store.purchases.push({
@@ -107,10 +108,10 @@ describe('certificates, returns, GL, rollover, archive', () => {
       const aje = exportGlRemittance(ws, '2026-01-31');
       assert.equal(aje.schema, 'sovereign.accounting.aje.v1');
       assert.equal(aje.totalDebitCents, aje.totalCreditCents);
-      assert.ok(aje.lines.some((l) => l.account === '2210'));
-      assert.ok(aje.lines.some((l) => l.account === '2230'));
-      assert.ok(aje.lines.some((l) => l.account === '1010'));
-      assert.ok(aje.lines.some((l) => l.account === '4910'));
+      assert.ok(aje.lines.some((l) => l.account === '2150'));
+      assert.ok(aje.lines.some((l) => l.account === '2160'));
+      assert.ok(aje.lines.some((l) => l.account === '1000'));
+      assert.ok(aje.lines.some((l) => l.account === '4190'));
       assert.equal(aje.lines.some((l) => l.account === '6100'), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });

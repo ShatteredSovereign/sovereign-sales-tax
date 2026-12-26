@@ -29,7 +29,7 @@ export function parseClientStore(raw: unknown): ClientStore {
   if (typeof raw['taxYear'] !== 'number' || !Number.isInteger(raw['taxYear'])) {
     fail('INVALID_INPUT', 'taxYear must be an integer.');
   }
-  const store = raw as unknown as ClientStore;
+  const store = { ...raw } as ClientStore;
   store.registrations = asArray(raw['registrations'], 'registrations') as ClientStore['registrations'];
   store.certificates = asArray(raw['certificates'], 'certificates') as ClientStore['certificates'];
   store.sales = asArray(raw['sales'], 'sales') as ClientStore['sales'];

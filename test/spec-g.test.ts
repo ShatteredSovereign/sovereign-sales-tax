@@ -138,8 +138,8 @@ describe('Spec G S1 rate, credit memo, taxability, and sunset goldens', () => {
     assert.equal(tax.stateTaxCents, 9_500);
     assert.equal(tax.localTaxCents, 8_500);
     assert.equal(tax.totalTaxCents, 18_000);
-    assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }).stateRatePpm, 44_500);
     assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2025-01-01' }).stateRatePpm, 50_000);
+    assert.throws(() => resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }));
   });
 });
 
@@ -189,10 +189,10 @@ describe('Spec G S2 returns, vendor compensation, penalty, and use tax', () => {
     assert.equal(ws.stateUseTaxCents, 60_000);
     assert.equal(ws.vendorCompensationCents, 4_284);
     const aje = exportGlRemittance(ws, '2026-06-30');
-    assert.equal(aje.lines.find((l) => l.account === '2210')?.debitCents, 450_000);
-    assert.equal(aje.lines.find((l) => l.account === '2230')?.debitCents, 60_000);
-    assert.equal(aje.lines.find((l) => l.account === '1010')?.creditCents, 505_716);
-    assert.equal(aje.lines.find((l) => l.account === '4910')?.creditCents, 4_284);
+    assert.equal(aje.lines.find((l) => l.account === '2150')?.debitCents, 450_000);
+    assert.equal(aje.lines.find((l) => l.account === '2160')?.debitCents, 60_000);
+    assert.equal(aje.lines.find((l) => l.account === '1000')?.creditCents, 505_716);
+    assert.equal(aje.lines.find((l) => l.account === '4190')?.creditCents, 4_284);
     assert.equal(aje.lines.some((l) => l.memo.includes('Use Tax Expense') || l.account === '6100'), false);
   });
 
@@ -304,7 +304,7 @@ describe('Spec G S4 exemption certificates', () => {
   it('S4-03 expired certificate emits CERT_EXPIRED', () => {
     const decision = evaluateExemption({
       certificates: [cert({ expirationDate: '2026-01-31' })],
-      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-02-01',
+      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-02-01', purchasePurpose: 'resale',
     });
     assert.equal(decision.code, 'CERT_EXPIRED');
   });
@@ -320,13 +320,13 @@ describe('Spec G S4 exemption certificates', () => {
   it('S4-05 renewal alerts fire at 60 and 30 days', () => {
     const d60 = evaluateExemption({
       certificates: [cert({ expirationDate: '2026-08-01' })],
-      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-06-15',
+      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-06-15', purchasePurpose: 'resale',
     });
     assert.equal(d60.allowed, true);
     assert.deepEqual(d60.alerts, ['RENEWAL_DUE_60D']);
     const d30 = evaluateExemption({
       certificates: [cert({ expirationDate: '2026-07-10' })],
-      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-06-15',
+      certificateId: 'C1', issuingState: 'LA', transactionDate: '2026-06-15', purchasePurpose: 'resale',
     });
     assert.deepEqual(d30.alerts, ['RENEWAL_DUE_30D']);
   });
@@ -423,7 +423,7 @@ describe('Spec G P1-5 CLI timely flag, P2-6 credit allocation, and JE-1/JE-2', (
     const je2 = exportGlUseTaxAccrual({
       date: '2026-06-15', purchaseCents: 1_200_000, stateUseTaxCents: 60_000, localUseTaxCents: 69_000,
     });
-    assert.equal(je2.lines.some((l) => l.account === '2230' && l.creditCents === 129_000), true);
+    assert.equal(je2.lines.some((l) => l.account === '2160' && l.creditCents === 129_000), true);
     assert.equal(je2.totalDebitCents, je2.totalCreditCents);
   });
 });

@@ -8,7 +8,7 @@ const bin = resolve('dist/cli/bin.js');
 const tmp = mkdtempSync(join(tmpdir(), 'sst-smoke-'));
 try {
   const version = execFileSync(process.execPath, [bin, '--version'], { encoding: 'utf8' }).trim();
-  assert.equal(version, 'sovereign-sales-tax 0.1.0');
+  assert.equal(version, 'sovereign-sales-tax 0.1.1');
 
   const rateOut = execFileSync(
     process.execPath,

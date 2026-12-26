@@ -5,6 +5,7 @@ import { writeJsonAtomic } from './atomic.ts';
 import { loadClientStore } from './vault.ts';
 import type { ClientStore } from './types.ts';
 
+/** SHA-256 sealed client binder. */
 export interface ClientArchive {
   readonly schema: 'sovereign.sales-tax.client-archive.v1';
   readonly package: string;

@@ -57,6 +57,7 @@ function findDomicile(parish: LouisianaParishRecord, domicileCode: string): Loui
 function applyOverride(
   domicileCode: string,
   overrides: readonly RateOverride[] | undefined,
+  date: string,
 ): LouisianaDomicileRecord | undefined {
   const hit = overrides?.find((row) => row.domicileCode === domicileCode);
   if (!hit) return undefined;
@@ -65,7 +66,7 @@ function applyOverride(
     name: hit.name ?? `Custom override ${domicileCode}`,
     localRatePpm: hit.localRatePpm,
     kind: 'special-district',
-    versions: [openVersion(hit.localRatePpm, '2018-07-01')],
+    versions: [openVersion(hit.localRatePpm, hit.effectiveFrom ?? date)],
   };
 }
 
@@ -78,7 +79,7 @@ function resolveLouisiana(
   const parish = getLouisianaParish(parishKey);
   const state = getStateRate('LA');
   const code = domicileCode ?? parish.defaultDomicileCode;
-  const domicile = applyOverride(code, overrides) ?? findDomicile(parish, code);
+  const domicile = applyOverride(code, overrides, date) ?? findDomicile(parish, code);
   if (!domicile) fail('UNSUPPORTED_DOMICILE', `Unknown domicile ${code} in ${parish.name}. Supply a custom override.`);
   const stateVersion = selectRateVersion(state.versions, date, 'Louisiana state');
   const localVersion = selectRateVersion(domicile.versions, date, `${parish.name} local`);

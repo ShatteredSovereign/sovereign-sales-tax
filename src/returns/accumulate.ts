@@ -6,6 +6,7 @@ import { isStatutorilyExempt } from '../rates/taxability.ts';
 import type { ClientStore, SaleRecord } from '../store/types.ts';
 import type { CertificateDiagnostic, ParishScheduleLine } from './types.ts';
 
+/** Exempt or taxable classification of one sale. */
 export interface SaleSplit {
   readonly exempt: boolean;
   readonly blocked: boolean;
@@ -13,6 +14,7 @@ export interface SaleSplit {
   readonly code: string;
 }
 
+/** Mutable period totals used while preparing a return. */
 export interface Accumulators {
   gross: number;
   exempt: number;
@@ -26,6 +28,7 @@ export interface Accumulators {
   monthlyStateTax: Map<string, number>;
 }
 
+/** Creates zeroed period accumulators. */
 export function emptyAcc(): Accumulators {
   return {
     gross: 0, exempt: 0, taxable: 0, stateTax: 0, localTax: 0,

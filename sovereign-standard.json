@@ -1,0 +1,24 @@
+{
+  "quality": {
+    "coreModules": [
+      "src/core/errors.ts",
+      "src/core/money.ts",
+      "src/core/dates.ts",
+      "src/rates/compute.ts",
+      "src/returns/prepare.ts",
+      "src/certificates/evaluate.ts"
+    ],
+    "cliFiles": [
+      "src/cli/bin.ts",
+      "src/cli/main.ts",
+      "src/cli/parse.ts",
+      "src/cli/help.ts",
+      "src/cli/check-update.ts",
+      "src/cli/whats-new.ts",
+      "src/cli/commands-core.ts",
+      "src/cli/commands-file.ts",
+      "src/cli/feedback.ts",
+      "src/cli/registry.ts"
+    ]
+  }
+}

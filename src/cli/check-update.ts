@@ -15,6 +15,9 @@ export interface CheckUpdateResult {
 
 export type RegistryFetcher = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
+const HTTP_NOT_FOUND = 404;
+const REGISTRY_TIMEOUT_MS = 5000;
+
 function parseSemver(v: string): readonly [number, number, number] | null {
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
   if (!m) return null;
@@ -56,10 +59,10 @@ export async function checkForUpdate(options: {
   fetcher?: RegistryFetcher;
 }): Promise<CheckUpdateResult> {
   const url = `https://registry.npmjs.org/${encodeURIComponent(options.packageName)}/latest`;
-  const runFetch = options.fetcher ?? ((u: string) => fetch(u, { signal: AbortSignal.timeout(5000) }));
+  const runFetch = options.fetcher ?? ((u: string) => fetch(u, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) }));
   try {
     const res = await runFetch(url);
-    if (res.status === 404) {
+    if (res.status === HTTP_NOT_FOUND) {
       return {
         package: options.packageName,
         currentVersion: options.currentVersion,

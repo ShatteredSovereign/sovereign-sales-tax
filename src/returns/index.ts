@@ -9,5 +9,6 @@ export {
   monthsForFrequency,
 } from './vendor-comp.ts';
 export { allocateUseTaxCredit, useTaxForPurchase } from './use-tax.ts';
-export { computeDelinquentPenaltyCents, penaltyPeriods, resolveDaysLate } from './penalty.ts';
+export { computeDelinquentPenaltyCents, paymentIsTimely, penaltyPeriods, resolveDaysLate } from './penalty.ts';
+export { periodBounds } from './period.ts';
 export type { ReturnWorksheet } from './types.ts';

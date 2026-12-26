@@ -2,10 +2,11 @@
 
 export type CertificateStatus = 'active' | 'expired' | 'revoked';
 export type FilingFrequency = 'monthly' | 'quarterly' | 'annual';
-export type PurchasePurpose = 'resale' | 'manufacturing' | 'nonprofit' | 'government' | 'internal-use' | 'general';
+export type PurchasePurpose = 'resale' | 'manufacturing' | 'agriculture' | 'nonprofit' | 'government' | 'internal-use' | 'general';
 export type ProductCategory = 'tangible' | 'saas' | 'digital' | 'professional-service' | 'exempt-service';
-export type CertificateKind = 'resale' | 'manufacturing' | 'nonprofit' | 'government' | 'direct-pay' | 'other';
+export type CertificateKind = 'resale' | 'manufacturing' | 'agriculture' | 'nonprofit' | 'government' | 'direct-pay' | 'other';
 
+/** Stored exemption or resale certificate. */
 export interface ExemptionCertificate {
   readonly certificateId: string;
   readonly customerId: string;
@@ -19,9 +20,12 @@ export interface ExemptionCertificate {
   readonly revoked?: boolean;
   readonly type?: CertificateKind;
   readonly form?: string;
+  readonly scope?: string;
+  readonly allowedPurposes?: readonly PurchasePurpose[];
   readonly [extra: string]: unknown;
 }
 
+/** One recorded destination sale. */
 export interface SaleRecord {
   readonly saleId: string;
   readonly date: string;
@@ -41,6 +45,7 @@ export interface SaleRecord {
   readonly [extra: string]: unknown;
 }
 
+/** One recorded taxable purchase. */
 export interface PurchaseRecord {
   readonly purchaseId: string;
   readonly date: string;
@@ -54,6 +59,7 @@ export interface PurchaseRecord {
   readonly [extra: string]: unknown;
 }
 
+/** One state or parish registration on a client file. */
 export interface ClientRegistration {
   readonly state: string;
   readonly accountNumber?: string;
@@ -61,6 +67,7 @@ export interface ClientRegistration {
   readonly [extra: string]: unknown;
 }
 
+/** Immutable filed return snapshot. */
 export interface FiledReturn {
   readonly periodKey: string;
   readonly taxYear: number;
@@ -71,6 +78,7 @@ export interface FiledReturn {
   readonly [extra: string]: unknown;
 }
 
+/** schemaVersion 1 client sales-tax file. */
 export interface ClientStore {
   schemaVersion: 1;
   clientId: string;

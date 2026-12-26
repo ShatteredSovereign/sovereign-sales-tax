@@ -2,6 +2,7 @@
 import { fail } from '../core/errors.ts';
 import type { FilingFrequency } from '../store/types.ts';
 
+/** Inclusive start and end dates for one filing period. */
 export interface PeriodBounds {
   readonly periodKey: string;
   readonly start: string;

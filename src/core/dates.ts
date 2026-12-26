@@ -2,6 +2,7 @@
 import { fail } from './errors.ts';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 86_400_000;
 
 /** Returns true when value is a real Gregorian YYYY-MM-DD date. */
 export function isIsoDate(value: string): boolean {
@@ -62,7 +63,7 @@ export function daysBetween(start: string, end: string): number {
   assertIsoDate(end, 'end');
   const a = Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)) - 1, Number(start.slice(8, 10)));
   const b = Date.UTC(Number(end.slice(0, 4)), Number(end.slice(5, 7)) - 1, Number(end.slice(8, 10)));
-  return Math.round((b - a) / 86_400_000);
+  return Math.round((b - a) / MS_PER_DAY);
 }
 
 /** Returns YYYY-MM for an ISO date. */

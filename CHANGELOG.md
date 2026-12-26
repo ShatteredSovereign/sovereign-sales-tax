@@ -7,31 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Features
 
-- Reject unsigned or missing-`signed` certificates, blank certificate IDs/numbers, and explicit blank `certificateId` lookups with `CERT_INVALID` instead of falling back to a customer-only match.
-- Enforce purchase-purpose scope so a resale / R-1064 certificate cannot exempt `internal-use` sales (`CERT_SCOPE_MISMATCH`).
-- Honor `revoked: true` as well as `status: 'revoked'` (`CERT_REVOKED`).
-- Allow signed integer-cent credit memos with half-away-from-zero rounding.
-- Include Louisiana state use tax in the vendor-compensation base and cap `$750` per calendar month.
-- Parse CLI `--timely=false`, `--timely false`, and `--late`; late returns forfeit vendor compensation and compute the La. R.S. 47:1602 penalty.
-- Report LA R-1029 `netDueCents` as state-only and keep parish local tax / local use tax on `localNetDueCents`.
-- Split GL remittance across `2210` / `2230` / `1010` / `4910` and stop debiting use-tax expense at remittance.
+### Bug fixes
 
-### Added
+### Tax-law updates
 
-- Product taxability (`tangible`, `saas`, `digital`, `professional-service`, `exempt-service`) with LA SaaS/digital taxable from 2025-01-01.
-- Date-versioned Louisiana state rates: 4.45% through 2024-12-31, 5.00% for 2025-2029, 4.75% from 2030-01-01.
-- Lafayette Downtown EDD (`2815`, 5.00% local) and EBR Baker (`1702` / `1707`, 6.00% local); EBR `effectiveFrom` metadata is `2025-01-01`.
-- Nexus marketplace / exempt-resale inclusion flags, canonical `APPROACHING_NEXUS` / `NEXUS_TRIGGERED` / `NO_STATE_SALES_TAX` statuses, and AK `local_arsstc_warning`.
-- Structured certificate diagnostics and 30/60-day renewal alerts.
-- State-first allocation of partial tax-paid credits on use tax.
-- Balanced JE-1 sales-invoice and JE-2 use-tax accrual journal builders.
-- Spec G golden tests for S1-01..S1-07, S2-01..S2-05, S2-UT-01, S3-06/S3-11/S3-12/S3-18, and S4-01..S4-09.
+## [0.1.1] - 2026-12-26
+
+### Features
+
+- Add optional `paidDate` to return preparation and CLI `--paid-date`.
+- Fail closed when a scope-restricted exemption certificate omits `purchasePurpose` (`CERT_PURPOSE_REQUIRED`).
+- Populate per-state nexus inclusion defaults (`includeMarketplace`, `includeResale`, `includeExempt`) from the state table, with caller overrides.
+- Export configurable Spec G GL account-map constants with Cash `1000`, State Sales Tax Payable `2150`, Local/Parish Sales Tax Payable `2155`, Use Tax Payable `2160`, and Vendor Compensation Income `4190` (`4900` Other Income fallback).
+- Add manual `check-update` local changelog delta and dismissible `whats-new` state. Helpers never phone home and refuse vault paths.
+- Add a local `feedback` command that prints a redacted GitHub issue draft and never phones home.
+
+### Bug fixes
+
+- Reject invalid CLI boolean values such as `--timely maybe` with exit code 2.
+- Version Louisiana local and EDD rates from documented district effective dates instead of a blanket `2018-07-01`. Pre-effective lookups fail closed.
+
+### Tax-law updates
+
+- Vendor compensation requires both timely filing and timely payment (La. R.S. 47:306(A)(3)(a)). Late payment forfeits compensation and incurs the La. R.S. 47:1602 5% / 30-day penalty, max 25%, even when the return was filed on time.
+- Louisiana marketplace-facilitated sales count toward the `$100,000` remote-seller threshold (La. R.S. 47:301(4)(m)).
+- Downtown Lafayette EDD `2815` local rate is effective `2020-07-01`. City of Baker `1702` / `1707` combined local rate is effective `2003-07-01`.
 
 ## [0.1.0] - 2026-12-26
 
-### Added
+### Features
 
 - Offline versioned jurisdiction and rate tables for all 50 US states + DC, including 0% states (AK, DE, MT, NH, OR), with `effectiveDate`, `source`, and `tableVersion` metadata.
 - First-class Louisiana support: 5.00% state rate effective 2025-01-01 (Act 11 of 2024 3rd ES), all 64 parishes, Parish E-File domicile codes, and custom municipal/special-district overrides.
@@ -41,3 +47,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Period return worksheets for Louisiana Form R-1029, Parish E-File, and generic state/local schedules, including use tax and Louisiana vendor compensation.
 - Balanced `sovereign.accounting.aje.v1` GL remittance journal export.
 - Fail-closed `sst` / `sovereign-sales-tax` CLI with manual `check-update`.
+- Product taxability (`tangible`, `saas`, `digital`, `professional-service`, `exempt-service`) with LA SaaS/digital taxable from 2025-01-01.
+- Date-versioned Louisiana state rates: 4.45% through 2024-12-31, 5.00% for 2025-2029, 4.75% from 2030-01-01.
+- Lafayette Downtown EDD (`2815`, 5.00% local) and EBR Baker (`1702` / `1707`, 6.00% local).
+- Nexus marketplace / exempt-resale inclusion flags, canonical `APPROACHING_NEXUS` / `NEXUS_TRIGGERED` / `NO_STATE_SALES_TAX` statuses, and AK `local_arsstc_warning`.
+- Structured certificate diagnostics and 30/60-day renewal alerts.
+- State-first allocation of partial tax-paid credits on use tax.
+- Balanced JE-1 sales-invoice and JE-2 use-tax accrual journal builders.
+- Spec G golden tests for S1-01..S1-07, S2-01..S2-05, S2-UT-01, S3-06/S3-11/S3-12/S3-18, and S4-01..S4-09.
+
+### Bug fixes
+
+- Reject unsigned or missing-`signed` certificates, blank certificate IDs/numbers, and explicit blank `certificateId` lookups with `CERT_INVALID` instead of falling back to a customer-only match.
+- Enforce purchase-purpose scope so a resale / R-1064 certificate cannot exempt `internal-use` sales (`CERT_SCOPE_MISMATCH`).
+- Honor `revoked: true` as well as `status: 'revoked'` (`CERT_REVOKED`).
+- Allow signed integer-cent credit memos with half-away-from-zero rounding.
+- Include Louisiana state use tax in the vendor-compensation base and cap `$750` per calendar month.
+- Parse CLI `--timely=false`, `--timely false`, and `--late`; late returns forfeit vendor compensation and compute the La. R.S. 47:1602 penalty.
+- Report LA R-1029 `netDueCents` as state-only and keep parish local tax / local use tax on `localNetDueCents`.
+- Split GL remittance across state and use-tax payable accounts and stop debiting use-tax expense at remittance.
+
+### Tax-law updates
+
+- Louisiana state rate 5.00% effective 2025-01-01 (Act 11 of 2024 3rd Extraordinary Session), with 4.45% through 2024-12-31 and 4.75% from 2030-01-01.
+- Louisiana vendor compensation: 0.84% of state tax plus state use tax, `$750` monthly cap (La. R.S. 47:306(A)(3); RIB 25-006).
+- Louisiana delinquent penalty: 5% per 30 days or fraction thereof, max 25% (La. R.S. 47:1602).

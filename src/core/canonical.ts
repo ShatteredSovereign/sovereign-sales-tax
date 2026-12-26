@@ -10,21 +10,22 @@ function canonicalPrimitive(value: unknown): string | undefined {
   return JSON.stringify(value);
 }
 
-function canonicalize(value: unknown): string {
+/** Returns canonical JSON text with sorted object keys and omitted undefined fields. */
+export function canonicalJson(value: unknown): string {
   const primitive = canonicalPrimitive(value);
   if (primitive !== undefined) return primitive;
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalize(item)).join(',')}]`;
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
   if (typeof value === 'object' && value !== null) {
     const rec = value as Record<string, unknown>;
     const keys = Object.keys(rec).filter((k) => rec[k] !== undefined).sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalize(rec[k])}`).join(',')}}`;
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`).join(',')}}`;
   }
   throw new Error('Unsupported canonical JSON value.');
 }
 
-/** Returns canonical JSON text. */
-export function canonicalJson(value: unknown): string {
-  return canonicalize(value);
+/** True when two values seal to the same canonical JSON text. */
+export function canonicalEqual(left: unknown, right: unknown): boolean {
+  return canonicalJson(left) === canonicalJson(right);
 }
 
 /** SHA-256 hex digest of canonical JSON. */

@@ -9,11 +9,13 @@ export type CertificateDiagnosticCode =
   | 'CERT_JURISDICTION_MISMATCH'
   | 'CERT_INVALID'
   | 'CERT_SCOPE_MISMATCH'
+  | 'CERT_PURPOSE_REQUIRED'
   | 'CERT_MISSING'
   | 'CERT_NOT_YET_EFFECTIVE'
   | 'RENEWAL_DUE_30D'
   | 'RENEWAL_DUE_60D';
 
+/** Outcome of evaluating one exemption certificate against a transaction. */
 export interface CertificateDecision {
   readonly allowed: boolean;
   readonly reason: string;
@@ -22,6 +24,7 @@ export interface CertificateDecision {
   readonly certificate?: ExemptionCertificate;
 }
 
+/** Inputs required to accept or reject an exemption certificate. */
 export interface EvaluateExemptionInput {
   readonly certificates: readonly ExemptionCertificate[];
   readonly certificateId?: string;
@@ -30,6 +33,10 @@ export interface EvaluateExemptionInput {
   readonly transactionDate: string;
   readonly purchasePurpose?: PurchasePurpose;
 }
+
+const SCOPE_KINDS = new Set(['resale', 'wholesale', 'manufacturing', 'agriculture', 'government', 'nonprofit']);
+const RENEWAL_DUE_30_DAYS = 30;
+const RENEWAL_DUE_60_DAYS = 60;
 
 function blank(value: string | undefined): boolean {
   return value === undefined || value.trim().length === 0;
@@ -58,8 +65,8 @@ function renewalAlerts(cert: ExemptionCertificate, date: string): CertificateDia
   if (cert.expirationDate === null) return [];
   const days = daysBetween(date, cert.expirationDate);
   if (days < 0) return [];
-  if (days <= 30) return ['RENEWAL_DUE_30D'];
-  if (days <= 60) return ['RENEWAL_DUE_60D'];
+  if (days <= RENEWAL_DUE_30_DAYS) return ['RENEWAL_DUE_30D'];
+  if (days <= RENEWAL_DUE_60_DAYS) return ['RENEWAL_DUE_60D'];
   return [];
 }
 
@@ -71,18 +78,34 @@ function certKind(cert: ExemptionCertificate): string {
   return cert.reasonCode.trim().toLowerCase();
 }
 
-function purposeAllowed(kind: string, purpose: string): boolean {
-  if (purpose === 'general') return true;
+function listedPurposes(cert: ExemptionCertificate): readonly string[] {
+  const listed = cert.allowedPurposes;
+  if (listed !== undefined && listed.length > 0) return listed.map((row) => row.trim().toLowerCase());
+  const scope = typeof cert.scope === 'string' ? cert.scope.trim().toLowerCase() : '';
+  return scope.length === 0 ? [] : [scope];
+}
+
+function scopeRestricted(cert: ExemptionCertificate): boolean {
+  if (listedPurposes(cert).length > 0) return true;
+  return SCOPE_KINDS.has(certKind(cert));
+}
+
+function purposeAllowed(cert: ExemptionCertificate, purpose: string): boolean {
+  const listed = listedPurposes(cert);
+  if (listed.length > 0) return listed.includes(purpose);
+  const kind = certKind(cert);
   if (kind === 'resale' || kind === 'wholesale') return purpose === 'resale';
   if (kind === 'manufacturing') return purpose === 'manufacturing';
+  if (kind === 'agriculture') return purpose === 'agriculture';
   if (kind === 'nonprofit') return purpose === 'nonprofit';
   if (kind === 'government') return purpose === 'government';
   return purpose === kind;
 }
 
-function scopeMismatch(cert: ExemptionCertificate, purpose: string | undefined): boolean {
-  if (purpose === undefined || purpose.trim().length === 0) return false;
-  return !purposeAllowed(certKind(cert), purpose.trim().toLowerCase());
+function scopeDecision(cert: ExemptionCertificate, purpose: string | undefined): CertificateDiagnosticCode | undefined {
+  if (!scopeRestricted(cert)) return undefined;
+  if (purpose === undefined || purpose.trim().length === 0) return 'CERT_PURPOSE_REQUIRED';
+  return purposeAllowed(cert, purpose.trim().toLowerCase()) ? undefined : 'CERT_SCOPE_MISMATCH';
 }
 
 function idsInvalid(cert: ExemptionCertificate): boolean {
@@ -113,7 +136,8 @@ function validateFound(cert: ExemptionCertificate, input: EvaluateExemptionInput
   if (compareIsoDate(input.transactionDate, cert.issueDate) < 0) return deny('CERT_NOT_YET_EFFECTIVE', cert);
   if (isRevoked(cert)) return deny('CERT_REVOKED', cert);
   if (isExpiredOn(cert, input.transactionDate)) return deny('CERT_EXPIRED', cert);
-  if (scopeMismatch(cert, input.purchasePurpose)) return deny('CERT_SCOPE_MISMATCH', cert);
+  const scope = scopeDecision(cert, input.purchasePurpose);
+  if (scope !== undefined) return deny(scope, cert);
   return {
     allowed: true,
     reason: 'CERT_OK',
