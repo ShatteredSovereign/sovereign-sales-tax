@@ -1,6 +1,6 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
-import { clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
+import { clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
 
 function clientDomHelpers(): string {
   return `
@@ -72,7 +72,7 @@ function table(headers, rows) {
 
 /** Concatenates the shared browser helpers served at /app.js. */
 export function clientCoreScript(): string {
-  return `${clientDomHelpers()}${clientApiHelpers()}${clientTableHelper()}`;
+  return `${clientDomHelpers()}${clientApiHelpers()}${clientFormatScript()}${clientTableHelper()}`;
 }
 
 function companyFormScript(): string {
@@ -89,7 +89,7 @@ function companyFormScript(): string {
     ['state', 'Home state', p.state || ''],
     ['fiscalYearStart', 'Fiscal year start', p.fiscalYearStart || '01-01'],
     ['accountingBasis', 'Accounting basis', p.accountingBasis || 'accrual'],
-    ['address', 'Address', typeof p.address === 'string' ? p.address : JSON.stringify(p.address || '')],
+    ['address', 'Address', formatAddress(p.address)],
   ];
   fields.forEach(([name, label, value]) => {
     const box = el('div');
@@ -124,8 +124,8 @@ function companySaveScript(): string {
   panel.appendChild(form);
   const nexus = await api('/api/nexus');
   panel.appendChild(el('h2', {}, '50-state nexus tracker'));
-  panel.appendChild(table(['State', 'Name', 'Tax ID', 'Status', 'Sales cents'],
-    (nexus.states || []).map((row) => [row.state, row.name, row.taxId, row.status, row.salesCents])));
+  panel.appendChild(table(['State', 'Name', 'Tax ID', 'Status', 'Sales'],
+    (nexus.states || []).map((row) => [row.state, row.name, row.taxId, row.status, formatUsd(row.salesCents)])));
   panel.appendChild(el('h2', {}, 'Louisiana parish tracker'));
   panel.appendChild(table(['Parish', 'Name', 'Tax ID'],
     (nexus.parishes || []).map((row) => [row.slug, row.name, row.taxId])));

@@ -1,5 +1,7 @@
 /** Public shared entity-profile API. */
 export { parseEntityProfile, emptyEntityProfile } from './schema.ts';
+export { formatProfileAddress } from './address-format.ts';
+export { omitRawTins, resolvedProfileEin } from './redact.ts';
 export { serializeEntityProfile } from './write.ts';
 export {
   entityProfileCandidates,

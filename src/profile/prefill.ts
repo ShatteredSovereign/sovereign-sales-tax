@@ -2,6 +2,7 @@
 import { safeUpper } from '../core/errors.ts';
 import type { ClientRegistration, ClientStore } from '../store/types.ts';
 import { maskAccountNumber, maskEin, maskIdMap } from './mask.ts';
+import { omitRawTins, resolvedProfileEin, resolvedProfileTin } from './redact.ts';
 import type { EntityProfile, EntityProfileStateRegistration, MaskedEntityProfile } from './types.ts';
 
 function parishFromKey(key: string): string | undefined {
@@ -44,7 +45,7 @@ export function registrationsFromProfile(profile: EntityProfile): ClientRegistra
 export function applyProfileToStore(store: ClientStore, profile: EntityProfile): ClientStore {
   if (profile.legalName.trim().length > 0) store.clientName = profile.legalName;
   store['entityState'] = profile.state;
-  store['einMasked'] = maskEin(profile.ein ?? '');
+  store['einMasked'] = maskEin(resolvedProfileEin(profile));
   store.registrations = mergeRegistrations(store.registrations, registrationsFromProfile(profile));
   return store;
 }
@@ -66,16 +67,17 @@ function maskRegs(rows: EntityProfile['stateRegistrations']): EntityProfile['sta
 
 /** Returns a UI-safe profile with masked EIN/TIN and account numbers. */
 export function maskProfileForUi(profile: EntityProfile): MaskedEntityProfile {
-  const ein = profile.ein ?? '';
+  const ein = resolvedProfileEin(profile);
+  const tin = resolvedProfileTin(profile);
   const masked: MaskedEntityProfile = {
-    ...profile,
+    ...omitRawTins(profile),
     ein: maskEin(ein),
     einMasked: maskEin(ein),
     einPresent: ein.trim().length > 0,
     stateTaxIds: maskIdMap(profile.stateTaxIds),
     payrollAccountIds: maskIdMap(profile.payrollAccountIds),
   };
-  if (profile.tin !== undefined) masked.tin = maskEin(profile.tin);
+  if (tin !== undefined) masked.tin = maskEin(tin);
   const regs = maskRegs(profile.stateRegistrations);
   if (regs !== undefined) masked.stateRegistrations = regs;
   return masked;
