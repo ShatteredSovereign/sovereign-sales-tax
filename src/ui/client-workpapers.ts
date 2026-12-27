@@ -1,5 +1,46 @@
-/** Browser scripts for returns. Served at /app.js. */
+/** Browser scripts for returns and rate lookup. Served at /app.js. */
 const RETURNS_PANEL_TITLE = 'Return Prep & GL Remittance';
+
+/** Browser script for LA parish and 50-state rate lookup. */
+export function clientRatesScript(): string {
+  return `
+async function renderRates() {
+  const panel = $('panel-rates');
+  panel.replaceChildren();
+  panel.appendChild(el('h2', {}, 'Rate Lookup'));
+  const form = el('form');
+  const grid = el('div', { class: 'grid' });
+  [['state','State','LA'],['parish','Parish or city','calcasieu'],['date','Date','2026-06-15'],['domicile','Domicile code','']].forEach(([name, label, value]) => {
+    const box = el('div');
+    box.appendChild(el('label', {}, label));
+    const input = el('input', { name, value });
+    input.value = value;
+    box.appendChild(input);
+    grid.appendChild(box);
+  });
+  form.appendChild(grid);
+  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Look up rate'));
+  const out = el('pre', { class: 'hint' });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const params = new URLSearchParams({
+      state: field(form, 'state'), parish: field(form, 'parish'),
+      date: field(form, 'date'), domicile: field(form, 'domicile'),
+    });
+    const rate = await api('/api/rate?' + params.toString());
+    out.textContent = [
+      rate.state + (rate.parish ? ' / ' + rate.parish : ''),
+      'Domicile: ' + (rate.domicileName || rate.domicileCode || 'n/a'),
+      'State ppm: ' + String(rate.stateRatePpm),
+      'Local ppm: ' + String(rate.localRatePpm),
+      'Combined ppm: ' + String(rate.combinedRatePpm),
+    ].join('\\n');
+  });
+  panel.appendChild(form);
+  panel.appendChild(out);
+}
+`;
+}
 
 /** Title shown on the return-prep panel. */
 export function returnsPanelTitle(): string {
@@ -34,20 +75,10 @@ function returnsSubmitScript(): string {
       year: field(form, 'year'), period: field(form, 'period'), frequency: field(form, 'frequency'),
       state: field(form, 'state'), salesText: field(form, 'salesText'), purchasesText: field(form, 'purchasesText'),
     })});
-    out.replaceChildren();
-    const ws = result.r1029 || {};
-    out.appendChild(el('p', {}, 'Form ' + (ws.form || '') + ' net due cents ' + String(ws.netDueCents || 0)));
-    if (result.parishEfile) out.appendChild(el('p', {}, 'Parish E-File local net due cents ' + String(result.parishEfile.localNetDueCents || 0)));
-    const lines = (result.gl && result.gl.lines) || [];
-    out.appendChild(table(['Account', 'Debit', 'Credit', 'Memo'], lines.map((ln) => [ln.account, ln.debitCents, ln.creditCents, ln.memo])));
-    const balanced = result.gl && result.gl.totalDebitCents === result.gl.totalCreditCents;
-    out.appendChild(el('p', { class: balanced ? 'ok' : 'danger' }, balanced ? 'GL journal balanced (1000/2150/2155/2160/4190/4900).' : 'GL journal out of balance.'));
-    const jsonBtn = el('button', { type: 'button' }, 'Download JSON');
-    const csvBtn = el('button', { type: 'button' }, 'Download CSV');
-    jsonBtn.addEventListener('click', () => download('return.json', JSON.stringify(result.json, null, 2), 'application/json'));
-    csvBtn.addEventListener('click', () => download('return.csv', result.csv || '', 'text/csv'));
-    out.appendChild(jsonBtn);
-    out.appendChild(csvBtn);
+    lastSalesText = field(form, 'salesText');
+    lastPurchasesText = field(form, 'purchasesText');
+    lastReturn = result;
+    paintReturnResult(out, result);
   });
   panel.appendChild(form);
   panel.appendChild(out);
@@ -57,12 +88,34 @@ function returnsSubmitScript(): string {
 /** Browser script for return prep and GL remittance. */
 export function clientReturnsScript(): string {
   return `
+let lastReturn = null;
+let lastSalesText = '';
+let lastPurchasesText = '';
+function paintReturnResult(out, result) {
+  out.replaceChildren();
+  const ws = result.r1029 || {};
+  out.appendChild(el('p', {}, 'Form ' + (ws.form || '') + ' net due cents ' + String(ws.netDueCents || 0)));
+  if (result.parishEfile) out.appendChild(el('p', {}, 'Parish E-File local net due cents ' + String(result.parishEfile.localNetDueCents || 0)));
+  const lines = (result.gl && result.gl.lines) || [];
+  out.appendChild(table(['Account', 'Debit', 'Credit', 'Memo'], lines.map((ln) => [ln.account, ln.debitCents, ln.creditCents, ln.memo])));
+  const balanced = result.gl && result.gl.totalDebitCents === result.gl.totalCreditCents;
+  out.appendChild(el('p', { class: balanced ? 'ok' : 'danger' }, balanced ? 'GL journal balanced (1000/2150/2155/2160/4190/4900).' : 'GL journal out of balance.'));
+  const jsonBtn = el('button', { type: 'button' }, 'Download JSON');
+  const csvBtn = el('button', { type: 'button' }, 'Download CSV');
+  jsonBtn.addEventListener('click', () => download('return.json', JSON.stringify(result.json, null, 2), 'application/json'));
+  csvBtn.addEventListener('click', () => download('return.csv', result.csv || '', 'text/csv'));
+  out.appendChild(jsonBtn);
+  out.appendChild(csvBtn);
+}
 async function renderReturns() {
   const panel = $('panel-returns');
   panel.replaceChildren();
   panel.appendChild(el('h2', {}, '${RETURNS_PANEL_TITLE}'));
 ${returnsFormScript()}
 ${returnsSubmitScript()}
+  if (lastSalesText) form.elements.salesText.value = lastSalesText;
+  if (lastPurchasesText) form.elements.purchasesText.value = lastPurchasesText;
+  if (lastReturn) paintReturnResult(out, lastReturn);
 }
 function download(name, text, type) {
   const blob = new Blob([text], { type });

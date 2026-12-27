@@ -1,4 +1,5 @@
 /** Prefill sales-tax workspace fields from a shared entity profile. */
+import { safeUpper } from '../core/errors.ts';
 import type { ClientRegistration, ClientStore } from '../store/types.ts';
 import { maskAccountNumber, maskEin, maskIdMap } from './mask.ts';
 import type { EntityProfile, EntityProfileStateRegistration, MaskedEntityProfile } from './types.ts';
@@ -14,7 +15,7 @@ function parishFromKey(key: string): string | undefined {
 function stateFromKey(key: string): string {
   const trimmed = key.trim();
   const head = trimmed.includes(':') ? trimmed.split(':')[0] : trimmed.split('-')[0];
-  return (head ?? trimmed).trim().toUpperCase();
+  return safeUpper(head ?? trimmed);
 }
 
 function rowsFromMap(map: Record<string, string>): ClientRegistration[] {

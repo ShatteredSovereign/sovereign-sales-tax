@@ -190,8 +190,9 @@ describe('Spec G S2 returns, vendor compensation, penalty, and use tax', () => {
     assert.equal(ws.vendorCompensationCents, 4_284);
     const aje = exportGlRemittance(ws, '2026-06-30');
     assert.equal(aje.lines.find((l) => l.account === '2150')?.debitCents, 450_000);
-    assert.equal(aje.lines.find((l) => l.account === '2160')?.debitCents, 60_000);
-    assert.equal(aje.lines.find((l) => l.account === '1000')?.creditCents, 505_716);
+    assert.equal(aje.lines.find((l) => l.account === '2155')?.debitCents, 517_500);
+    assert.equal(aje.lines.find((l) => l.account === '2160')?.debitCents, 129_000);
+    assert.equal(aje.lines.find((l) => l.account === '1000')?.creditCents, 1_092_216);
     assert.equal(aje.lines.find((l) => l.account === '4190')?.creditCents, 4_284);
     assert.equal(aje.lines.some((l) => l.memo.includes('Use Tax Expense') || l.account === '6100'), false);
   });

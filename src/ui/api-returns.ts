@@ -1,10 +1,11 @@
 /** Return prep, GL remittance, and JSON/CSV export handlers. */
 import { exportGlRemittance, exportGlSalesInvoice, exportGlUseTaxAccrual } from '../bridge/gl.ts';
-import { getLouisianaParish } from '../rates/lookup.ts';
+import { safeUpper } from '../core/errors.ts';
+import { withDefaultDomicile } from '../rates/domicile.ts';
 import { periodBounds, prepareReturn, toParishEfileWorksheet, worksheetToCsv } from '../returns/index.ts';
-import type { FilingFrequency, PurchaseRecord, SaleRecord } from '../store/types.ts';
+import { canonicalizeSales, parsePurchasesIntake, parseSalesIntake } from '../store/intake.ts';
+import type { FilingFrequency } from '../store/types.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
-import { parseRecords } from './csv.ts';
 import type { UiRequestBody } from './http.ts';
 import { ensureUiStore } from './workspace.ts';
 
@@ -23,53 +24,14 @@ function asInt(raw: unknown, fallback: number): number {
   return fallback;
 }
 
-function asCents(raw: unknown): number {
-  return typeof raw === 'number' && Number.isInteger(raw) ? raw : 0;
-}
-
-function parishFields(row: Record<string, unknown>): { parish?: string; domicileCode?: string } {
-  if (typeof row['parish'] !== 'string' || row['parish'].trim() === '') return {};
-  const parish = row['parish'].trim();
-  if (typeof row['domicileCode'] === 'string' && row['domicileCode'].trim() !== '') {
-    return { parish, domicileCode: row['domicileCode'].trim() };
-  }
-  try {
-    return { parish, domicileCode: getLouisianaParish(parish).defaultDomicileCode };
-  } catch {
-    return { parish };
-  }
-}
-
-function saleFromRow(row: Record<string, unknown>): SaleRecord {
-  return {
-    saleId: asString(row['saleId'], 'SALE'),
-    date: asString(row['date'], '2026-01-01'),
-    destinationState: asString(row['destinationState'], 'LA').toUpperCase(),
-    amountCents: asCents(row['amountCents']),
-    ...parishFields(row),
-    ...(row['isMarketplaceFacilitator'] === true ? { isMarketplaceFacilitator: true } : {}),
-    ...(row['isExemptResale'] === true ? { isExemptResale: true } : {}),
-  };
-}
-
-function purchaseFromRow(row: Record<string, unknown>): PurchaseRecord {
-  return {
-    purchaseId: asString(row['purchaseId'], 'PURCHASE'),
-    date: asString(row['date'], '2026-01-01'),
-    destinationState: asString(row['destinationState'], 'LA').toUpperCase(),
-    amountCents: asCents(row['amountCents']),
-    taxPaidCents: asCents(row['taxPaidCents']),
-    ...parishFields(row),
-  };
-}
-
 function mergeIntake(dir: string, body: UiRequestBody): void {
   const ctx = ensureUiStore(dir);
   const store = loadClientStore(ctx.storeDir, ctx.store.clientId);
   const salesText = asString(body['salesText'], '');
   const purchasesText = asString(body['purchasesText'], '');
-  if (salesText !== '') store.sales = parseRecords(salesText).map(saleFromRow);
-  if (purchasesText !== '') store.purchases = parseRecords(purchasesText).map(purchaseFromRow);
+  store.sales = canonicalizeSales(store.sales).map((sale) => withDefaultDomicile(sale));
+  if (salesText !== '') store.sales = parseSalesIntake(salesText).map((sale) => withDefaultDomicile(sale));
+  if (purchasesText !== '') store.purchases = parsePurchasesIntake(purchasesText).map((row) => withDefaultDomicile(row));
   saveClientStore(ctx.storeDir, store);
 }
 
@@ -103,7 +65,7 @@ export function prepReturnPayload(dir: string, body: UiRequestBody): unknown {
     store: ctx.store,
     periodKey: bounds.periodKey,
     frequency,
-    state: asString(body['state'], ctx.profile.state || 'LA'),
+    state: safeUpper(asString(body['state'], ctx.profile.state || 'LA')) || 'LA',
     timely: body['timely'] !== false,
     periodStart: bounds.start,
     periodEnd: bounds.end,

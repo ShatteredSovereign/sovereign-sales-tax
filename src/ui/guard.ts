@@ -1,6 +1,7 @@
 /** Host, Origin, and CSRF enforcement for sst ui requests. */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { safeUpper } from '../core/errors.ts';
 import { HTTP_FORBIDDEN, sendJson } from './http.ts';
 import { isAllowedHostHeader, isAllowedOriginHeader } from './loopback.ts';
 
@@ -42,7 +43,7 @@ export function enforceUiSecurity(
     sendJson(res, HTTP_FORBIDDEN, { error: 'Forbidden: cross-origin request blocked' });
     return false;
   }
-  const method = (req.method ?? 'GET').toUpperCase();
+  const method = safeUpper(req.method ?? 'GET');
   if (MUTATING.has(method) && !isValidCsrfToken(csrfFrom(req), csrfToken)) {
     sendJson(res, HTTP_FORBIDDEN, { error: 'Forbidden: missing or invalid CSRF token' });
     return false;

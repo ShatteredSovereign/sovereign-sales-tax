@@ -1,5 +1,4 @@
 /** Strict CLI flag parser. Unknown flags fail closed. */
-import { readRegularFileUtf8 } from '../store/atomic.ts';
 
 /** Parsed argv: command name, flags, and leftover positionals. */
 export interface ParsedCli {
@@ -43,11 +42,6 @@ export function emit(io: CliIo, json: boolean, value: unknown, text: string): vo
 export function parseIntFlag(raw: string, label: string): number {
   if (!/^-?\d+$/.test(raw)) throw new CliUsageError(`${label} must be an integer.`);
   return Number(raw);
-}
-
-/** Reads a JSON file of records. */
-export function readJsonFile(path: string): unknown {
-  return JSON.parse(readRegularFileUtf8(path)) as unknown;
 }
 
 function shortFlag(token: string, i: number): { key: string; value: string | true; next: number } | undefined {

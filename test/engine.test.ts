@@ -109,9 +109,12 @@ describe('certificates, returns, GL, rollover, archive', () => {
       assert.equal(aje.schema, 'sovereign.accounting.aje.v1');
       assert.equal(aje.totalDebitCents, aje.totalCreditCents);
       assert.ok(aje.lines.some((l) => l.account === '2150'));
+      assert.ok(aje.lines.some((l) => l.account === '2155'));
+      assert.equal(aje.lines.find((l) => l.account === '2155')?.debitCents, 5_750);
       assert.ok(aje.lines.some((l) => l.account === '2160'));
       assert.ok(aje.lines.some((l) => l.account === '1000'));
       assert.ok(aje.lines.some((l) => l.account === '4190'));
+      assert.equal(aje.lines.find((l) => l.account === '1000')?.creditCents, ws.netDueCents + ws.localNetDueCents);
       assert.equal(aje.lines.some((l) => l.account === '6100'), false);
     } finally {
       rmSync(dir, { recursive: true, force: true });

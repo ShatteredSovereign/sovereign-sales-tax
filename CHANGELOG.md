@@ -14,9 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add offline Ed25519 license verification (`SOV1` keys) with Sales Tax SKU and Business-and-above bundle gating, 2-Year Early Adopter Update Guarantee, and perpetual fallback. `sst license status` / `sst license activate <key>` and the local `sst ui` License & Updates panel report PII-free status with zero phone-home.
 - Add shared `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with unknown-field preservation. `sst init` and `sst ui` prefill legal name, state, EIN, and state/parish tax IDs from an existing profile.
 - Add loopback-only `sst ui [--host 127.0.0.1] [--port 4176] [--dir] [--open]` local web UI for company/nexus setup, exemption certificates, return prep with balanced GL journals, and local What's New / check-update notes.
+- Add GitHub OIDC npm Trusted Publishing via `.github/workflows/publish.yml` on published releases and `workflow_dispatch`.
 
 ### Bug fixes
 
+- Stop `sst nexus` and `GET /api/nexus` from throwing `toUpperCase` on missing destination-state fields. Empty stores return structured SAFE nexus JSON, and sales CSV/JSON accepts `state`, `state_code`, `parish`, `jurisdiction`, `taxable_sales`, `gross_sales`, `amount`, and `transactions` aliases.
+- Fail `sst return-prep` closed on unrecognized CSV headers or zero valid rows instead of silently preparing a `$0.00` worksheet. Standard aliases (`state`/`state_code`, `parish`/`county`, `gross_sales`/`taxable_sales`/`exempt_sales`/`tax_collected`) now map onto canonical integer-cent records.
+- Render every `sst ui` tab independently so a Company & Nexus error cannot leave Exemption Certificates, Return Prep & GL, Rate Lookup, or License & Updates blank. Rate Lookup accepts Calcasieu Parish and Lake Charles, and License & Updates shows the embedded production Ed25519 public key.
+- Include Louisiana parish/local sales tax payable (`2155`) and full use-tax payable in `export-gl` remittance journals so GL debits, credits, and worksheet tax due reconcile to the cent.
 - Restore historical Louisiana local rate lookups for dates before a parish's latest published schedule, including Orleans `2024-12-31` at the 4.45% state rate.
 - Keep sub-parish domicile local rates on historical dates instead of falling back to the parish default, including Calcasieu Ward 1 `1007` at 4.25% local on `2024-12-31`.
 - Treat `daysLate > 0` as late for vendor compensation even when filed and paid dates look timely.

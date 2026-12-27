@@ -16,7 +16,7 @@ Zero runtime dependencies. Integer-cent money math. No telemetry and no backgrou
 - Economic nexus monitor with rolling 12-month and calendar-year windows. Status is `SAFE`, `APPROACHING_NEXUS` (>= 80%), or `NEXUS_TRIGGERED` (>= 100%). Colorado excludes marketplace-facilitated and exempt-resale receipts; Alaska emits `local_arsstc_warning` at $100,000.
 - Exemption / resale certificate vault keyed by `clientId`. Unsigned, blank-ID, revoked, expired, jurisdiction-mismatched, or out-of-scope certificates block exempt treatment and emit structured `CERT_*` codes.
 - Period return worksheets for Louisiana Form R-1029 (state), Parish E-File (local), and generic state/local schedules, including split state/local use tax, monthly `$750` vendor-compensation caps, and delinquent penalties. Vendor compensation requires timely filing and timely payment (`paidDate`).
-- Balanced integer-cent GL journals (`sovereign.accounting.aje.v1`) for sales-invoice collection, use-tax accrual, and state remittance (`2150` / `2160` / `1000` / `4190`).
+- Balanced integer-cent GL journals (`sovereign.accounting.aje.v1`) for sales-invoice collection, use-tax accrual, and remittance of state (`2150`) plus parish/local (`2155`) sales tax, use tax (`2160`), cash (`1000`), and vendor compensation (`4190`).
 - Idempotent year-over-year client rollover and a SHA-256 client-binder archive (`sovereign.sales-tax.client-archive.v1`).
 
 This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.
@@ -54,7 +54,9 @@ sst license activate "$SOV1_KEY" --dir ./sales-tax
 
 Unknown flags and unknown commands exit 2 with a stderr error.
 
-`sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`). It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN (`**-***XXXX`), and masked state/parish tax IDs (`****XXXX`). The same file prefills `sst init` so company identity is typed once. `companyId` is optional; `clientId` is accepted as well.
+`sst nexus`, `sst return-prep`, and `sst export-gl` accept JSON or CSV sales files. Column aliases include `state`/`state_code`/`destinationState`, `parish`/`county`, `taxable_sales`/`gross_sales`/`amount` (dollars) or `amountCents`, and `date`. Unrecognized headers exit non-zero with the expected column list.
+
+`sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`) with Company & Nexus, Rate Lookup, Exemption Certificates, Return Prep & GL, and License & Updates tabs. It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN (`**-***XXXX`), and masked state/parish tax IDs (`****XXXX`). The same file prefills `sst init` so company identity is typed once. `companyId` is optional; `clientId` is accepted as well.
 
 `check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry, prints the local `CHANGELOG.md` delta, and installs nothing. `whats-new` reads local files only and refuses vault paths.
 

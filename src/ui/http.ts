@@ -17,6 +17,12 @@ export const UI_SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Cache-Control': 'no-store',
 };
 
+/** Uppercases an HTTP method; missing values become GET. */
+export function requestMethod(req: { readonly method?: string | undefined }): string {
+  const method = req.method;
+  return typeof method === 'string' && method.trim() !== '' ? method.trim().toUpperCase() : 'GET';
+}
+
 /** Sends a JSON payload with security headers. */
 export function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.writeHead(status, { ...UI_SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' });

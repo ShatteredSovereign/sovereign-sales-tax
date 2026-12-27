@@ -34,3 +34,44 @@ export class SalesTaxError extends Error {
 export function fail(code: SalesTaxErrorCode, message: string): never {
   throw new SalesTaxError(code, message);
 }
+
+const STATE_CODE = /^[A-Z]{2}$/;
+
+/** Trims a string; missing or non-string values become ''. */
+export function safeTrim(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Uppercases a string; missing or non-string values become ''. */
+export function safeUpper(value: unknown): string {
+  return safeTrim(value).toUpperCase();
+}
+
+/** Lowercases a string; missing or non-string values become ''. */
+export function safeLower(value: unknown): string {
+  return safeTrim(value).toLowerCase();
+}
+
+/** Canonicalizes a column header or alias for case-insensitive matching. */
+export function canonKey(raw: string): string {
+  return safeLower(raw).replaceAll(/[^a-z0-9]/g, '');
+}
+
+/** True when value is a non-empty trimmed string. */
+export function hasText(value: unknown): value is string {
+  return safeTrim(value) !== '';
+}
+
+/** True when value is a 2-letter US state or DC code after normalization. */
+export function isStateCode(value: unknown): boolean {
+  return STATE_CODE.test(safeUpper(value));
+}
+
+/** Requires a 2-letter US state or DC code. */
+export function requireStateCode(value: unknown, label = 'state'): string {
+  const code = safeUpper(value);
+  if (!isStateCode(code)) {
+    fail('INVALID_INPUT', `${label} must be a 2-letter US state or DC code.`);
+  }
+  return code;
+}

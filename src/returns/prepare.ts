@@ -1,5 +1,5 @@
 /** Period return preparation: taxable/exempt split, use tax, vendor compensation. */
-import { fail } from '../core/errors.ts';
+import { fail, safeUpper } from '../core/errors.ts';
 import { calendarMonthKey } from '../core/dates.ts';
 import type { ClientStore, FilingFrequency } from '../store/types.ts';
 import { accumulateSale, emptyAcc, type Accumulators } from './accumulate.ts';
@@ -36,7 +36,7 @@ function collectUseTax(store: ClientStore, input: PrepareReturnInput, monthly: M
   let stateUseTax = 0;
   let localUseTax = 0;
   for (const purchase of store.purchases) {
-    if (purchase.destinationState !== input.state || !inPeriod(purchase.date, input.periodStart, input.periodEnd)) continue;
+    if (safeUpper(purchase.destinationState) !== safeUpper(input.state) || !inPeriod(purchase.date, input.periodStart, input.periodEnd)) continue;
     const split = useTaxForPurchase(purchase);
     stateUseTax += split.stateUseTaxCents;
     localUseTax += split.localUseTaxCents;
@@ -95,28 +95,27 @@ function settleGeneric(
 function collectSales(input: PrepareReturnInput): Accumulators {
   const acc = emptyAcc();
   for (const sale of input.store.sales) {
-    if (sale.destinationState !== input.state || !inPeriod(sale.date, input.periodStart, input.periodEnd)) continue;
+    if (safeUpper(sale.destinationState) !== safeUpper(input.state) || !inPeriod(sale.date, input.periodStart, input.periodEnd)) continue;
     accumulateSale(input.store, sale, acc);
   }
   return acc;
 }
 
-/** Prepares a filing worksheet from the client store. */
-export function prepareReturn(input: PrepareReturnInput): ReturnWorksheet {
-  if (input.store.returns[input.periodKey]?.immutable) {
-    fail('PERIOD_LOCKED', `Period ${input.periodKey} is filed and immutable.`);
-  }
-  const acc = collectSales(input);
-  const use = collectUseTax(input.store, input, acc.monthlyStateTax);
-  const daysLate = resolveDaysLate(input);
-  const vendor = laVendor(input, acc.monthlyStateTax, daysLate);
-  const unpaidState = acc.stateTax + use.stateUseTax;
-  const penalty = input.state === 'LA' ? computeDelinquentPenaltyCents(unpaidState, daysLate) : 0;
-  const settled = input.state === 'LA' ? settleLa(acc, use, vendor, penalty) : settleGeneric(acc, use, vendor, penalty);
+function worksheetOf(
+  input: PrepareReturnInput,
+  parts: {
+    readonly acc: Accumulators;
+    readonly use: UseTaxTotals;
+    readonly vendor: number;
+    readonly penalty: number;
+    readonly daysLate: number;
+    readonly settled: { readonly netDueCents: number; readonly localNetDueCents: number };
+  },
+): ReturnWorksheet {
+  const { acc, use, vendor, penalty, daysLate, settled } = parts;
   const exemptByReason: ExemptBucket[] = [...acc.reasons.entries()].map(([reasonCode, amountCents]) => ({ reasonCode, amountCents }));
-  const form = input.state === 'LA' ? 'LA-R-1029' : 'GENERIC-STATE-LOCAL';
   return {
-    form,
+    form: input.state === 'LA' ? 'LA-R-1029' : 'GENERIC-STATE-LOCAL',
     clientId: input.store.clientId,
     taxYear: input.store.taxYear,
     periodKey: input.periodKey,
@@ -141,4 +140,19 @@ export function prepareReturn(input: PrepareReturnInput): ReturnWorksheet {
     blockedExemptSaleIds: acc.blocked,
     certificateDiagnostics: acc.diagnostics,
   };
+}
+
+/** Prepares a filing worksheet from the client store. */
+export function prepareReturn(input: PrepareReturnInput): ReturnWorksheet {
+  if (input.store.returns[input.periodKey]?.immutable) {
+    fail('PERIOD_LOCKED', `Period ${input.periodKey} is filed and immutable.`);
+  }
+  const normalized = { ...input, state: safeUpper(input.state) };
+  const acc = collectSales(normalized);
+  const use = collectUseTax(normalized.store, normalized, acc.monthlyStateTax);
+  const daysLate = resolveDaysLate(normalized);
+  const vendor = laVendor(normalized, acc.monthlyStateTax, daysLate);
+  const penalty = normalized.state === 'LA' ? computeDelinquentPenaltyCents(acc.stateTax + use.stateUseTax, daysLate) : 0;
+  const settled = normalized.state === 'LA' ? settleLa(acc, use, vendor, penalty) : settleGeneric(acc, use, vendor, penalty);
+  return worksheetOf(normalized, { acc, use, vendor, penalty, daysLate, settled });
 }

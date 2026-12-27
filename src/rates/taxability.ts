@@ -1,5 +1,6 @@
 /** Product taxability. Statutory exempt services need no buyer certificate. */
 import { compareIsoDate } from '../core/dates.ts';
+import { safeUpper } from '../core/errors.ts';
 
 export type TaxabilityCategory = 'tangible' | 'saas' | 'digital' | 'professional-service' | 'exempt-service';
 
@@ -35,6 +36,6 @@ export function isStatutorilyExempt(input: {
 }): boolean {
   const category = normalizeTaxability(input.taxability ?? input.productCategory);
   if (category === undefined) return false;
-  if (input.state.trim().toUpperCase() !== 'LA') return false;
+  if (safeUpper(input.state) !== 'LA') return false;
   return laServiceExempt(category) || laDigitalExempt(category, input.date);
 }

@@ -3,21 +3,21 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SalesTaxError } from '../core/errors.ts';
 import { addCertPayload, listCertsPayload, verifyCertPayload } from './api-certs.ts';
 import { nexusPayload } from './api-nexus.ts';
+import { rateLookupPayload } from './api-rates.ts';
 import { readProfilePayload, writeProfilePayload } from './api-profile.ts';
 import { prepReturnPayload } from './api-returns.ts';
 import { activateLicensePayload, checkUpdatePayload, licenseStatusPayload, whatsNewPayload } from './api-updates.ts';
-import { renderClientScript } from './client-js.ts';
-import { renderUiHtml } from './html.ts';
 import {
   HTTP_BAD_REQUEST,
   HTTP_NOT_FOUND,
   HTTP_OK,
   readJsonBody,
+  requestMethod,
   sendJson,
   sendText,
   type UiRequestBody,
 } from './http.ts';
-import { renderStylesheet } from './styles.ts';
+import { renderClientScript, renderStylesheet, renderUiHtml } from './page.ts';
 
 /** Workspace directory and CSRF token for one UI request. */
 export interface UiRouteContext {
@@ -76,6 +76,7 @@ function handleGet(req: IncomingMessage, res: ServerResponse, ctx: UiRouteContex
     ['/api/health', () => { sendJson(res, HTTP_OK, { ok: true }); }],
     ['/api/profile', () => { sendJson(res, HTTP_OK, readProfilePayload(ctx.dir)); }],
     ['/api/nexus', () => { sendJson(res, HTTP_OK, nexusPayload(ctx.dir, queryOf(req, 'as-of') ?? '2026-12-31')); }],
+    ['/api/rate', () => { sendJson(res, HTTP_OK, rateLookupPayload(req)); }],
     ['/api/certs', () => { sendJson(res, HTTP_OK, listCertsPayload(ctx.dir)); }],
     ['/api/updates', () => { sendJson(res, HTTP_OK, whatsNewPayload()); }],
     ['/api/license', () => { sendJson(res, HTTP_OK, licenseStatusPayload(ctx.dir, ctx.licensePublicKey)); }],
@@ -93,7 +94,7 @@ export async function dispatchUiRequest(
   ctx: UiRouteContext,
 ): Promise<void> {
   const path = pathOf(req);
-  const method = (req.method ?? 'GET').toUpperCase();
+  const method = requestMethod(req);
   try {
     if (method === 'GET' && handleGet(req, res, ctx, path)) return;
     if (method === 'POST' && await handlePost(req, res, ctx, path)) return;
