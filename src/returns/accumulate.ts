@@ -1,8 +1,11 @@
 /** Sale accumulation for period worksheets. */
 import { calendarMonthKey } from '../core/dates.ts';
+import { fail } from '../core/errors.ts';
 import { evaluateExemption } from '../certificates/evaluate.ts';
 import { computeLineTaxCents } from '../rates/compute.ts';
 import { isStatutorilyExempt } from '../rates/taxability.ts';
+import { assertExemptRange } from '../store/sale-amounts.ts';
+import { hasValidExemptionFields, purposeFromReason } from '../store/sale-fields.ts';
 import type { ClientStore, SaleRecord } from '../store/types.ts';
 import type { CertificateDiagnostic, ParishScheduleLine } from './types.ts';
 
@@ -38,7 +41,7 @@ export function emptyAcc(): Accumulators {
 }
 
 function claimedExempt(sale: SaleRecord): boolean {
-  return sale.certificateId !== undefined || sale.exemptionReason !== undefined;
+  return sale.certificateId !== undefined || sale.exemptionReason !== undefined || sale.customerId !== undefined;
 }
 
 function statutoryExempt(sale: SaleRecord): boolean {
@@ -51,13 +54,14 @@ function statutoryExempt(sale: SaleRecord): boolean {
 }
 
 function exemptionInput(store: ClientStore, sale: SaleRecord) {
+  const purpose = sale.purchasePurpose ?? purposeFromReason(sale.exemptionReason);
   return {
     certificates: store.certificates,
     issuingState: sale.destinationState,
     transactionDate: sale.date,
     ...(sale.certificateId === undefined ? {} : { certificateId: sale.certificateId }),
     ...(sale.customerId === undefined ? {} : { customerId: sale.customerId }),
-    ...(sale.purchasePurpose === undefined ? {} : { purchasePurpose: sale.purchasePurpose }),
+    ...(purpose === undefined ? {} : { purchasePurpose: purpose }),
   };
 }
 
@@ -70,6 +74,11 @@ function allowedExempt(sale: SaleRecord, reasonCode: string | undefined): SaleSp
   };
 }
 
+function honorImportedExemption(sale: SaleRecord, code: string): SaleSplit | undefined {
+  if (code !== 'CERT_MISSING' || !hasValidExemptionFields(sale)) return undefined;
+  return allowedExempt(sale, sale.exemptionReason);
+}
+
 /** Classifies a sale as exempt, blocked, or taxable. */
 export function saleExempt(store: ClientStore, sale: SaleRecord): SaleSplit {
   if (statutoryExempt(sale)) {
@@ -77,8 +86,18 @@ export function saleExempt(store: ClientStore, sale: SaleRecord): SaleSplit {
   }
   if (!claimedExempt(sale)) return { exempt: false, blocked: false, reason: '', code: '' };
   const decision = evaluateExemption(exemptionInput(store, sale));
-  if (!decision.allowed) return { exempt: false, blocked: true, reason: decision.code, code: decision.code };
-  return allowedExempt(sale, decision.certificate?.reasonCode);
+  if (decision.allowed) return allowedExempt(sale, decision.certificate?.reasonCode);
+  const honored = honorImportedExemption(sale, decision.code);
+  if (honored !== undefined) return honored;
+  return { exempt: false, blocked: true, reason: decision.code, code: decision.code };
+}
+
+function listedExemptCents(sale: SaleRecord): number {
+  const raw = sale.exemptSalesCents;
+  if (raw === undefined) return 0;
+  if (!Number.isSafeInteger(raw)) fail('INVALID_AMOUNT', 'exemptSalesCents must be a safe integer cent amount.');
+  assertExemptRange(sale.amountCents, raw);
+  return raw;
 }
 
 function addParish(
@@ -105,9 +124,9 @@ function addParish(
   });
 }
 
-function taxSale(sale: SaleRecord): { stateTax: number; localTax: number } {
+function taxSale(sale: SaleRecord, amountCents: number): { stateTax: number; localTax: number } {
   const tax = computeLineTaxCents({
-    amountCents: sale.amountCents,
+    amountCents,
     state: sale.destinationState,
     date: sale.date,
     ...(sale.parish === undefined ? {} : { parish: sale.parish }),
@@ -116,6 +135,20 @@ function taxSale(sale: SaleRecord): { stateTax: number; localTax: number } {
     ...(sale.taxability === undefined ? {} : { taxability: sale.taxability }),
   });
   return { stateTax: tax.stateTaxCents, localTax: tax.localTaxCents };
+}
+
+function addExempt(acc: Accumulators, amountCents: number, reason: string): void {
+  acc.exempt += amountCents;
+  acc.reasons.set(reason, (acc.reasons.get(reason) ?? 0) + amountCents);
+}
+
+function addTaxable(acc: Accumulators, sale: SaleRecord, taxableCents: number, exemptCents: number): void {
+  acc.taxable += taxableCents;
+  const tax = taxableCents === 0 ? { stateTax: 0, localTax: 0 } : taxSale(sale, taxableCents);
+  acc.stateTax += tax.stateTax;
+  acc.localTax += tax.localTax;
+  if (tax.stateTax !== 0) addMonth(acc.monthlyStateTax, sale.date, tax.stateTax);
+  addParish(acc.parishes, sale, { taxable: taxableCents, exempt: exemptCents, localTax: tax.localTax });
 }
 
 function addMonth(map: Map<string, number>, date: string, stateTax: number): void {
@@ -132,15 +165,11 @@ export function accumulateSale(store: ClientStore, sale: SaleRecord, acc: Accumu
     acc.diagnostics.push({ saleId: sale.saleId, code: split.code });
   }
   if (split.exempt) {
-    acc.exempt += sale.amountCents;
-    acc.reasons.set(split.reason, (acc.reasons.get(split.reason) ?? 0) + sale.amountCents);
+    addExempt(acc, sale.amountCents, split.reason);
     addParish(acc.parishes, sale, { taxable: 0, exempt: sale.amountCents, localTax: 0 });
     return;
   }
-  acc.taxable += sale.amountCents;
-  const tax = taxSale(sale);
-  acc.stateTax += tax.stateTax;
-  acc.localTax += tax.localTax;
-  addMonth(acc.monthlyStateTax, sale.date, tax.stateTax);
-  addParish(acc.parishes, sale, { taxable: sale.amountCents, exempt: 0, localTax: tax.localTax });
+  const exemptCents = listedExemptCents(sale);
+  if (exemptCents !== 0) addExempt(acc, exemptCents, sale.exemptionReason ?? 'exempt_sales');
+  addTaxable(acc, sale, sale.amountCents - exemptCents, exemptCents);
 }

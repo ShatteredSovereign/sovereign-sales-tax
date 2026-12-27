@@ -3,7 +3,7 @@ import { fail, safeUpper } from '../core/errors.ts';
 import { calendarMonthKey } from '../core/dates.ts';
 import type { ClientStore, FilingFrequency } from '../store/types.ts';
 import { accumulateSale, emptyAcc, type Accumulators } from './accumulate.ts';
-import { computeDelinquentPenaltyCents, paymentIsTimely, resolveDaysLate } from './penalty.ts';
+import { computeReturnPenaltyCents, daysLateForFiling, paymentIsTimely, resolveDaysLate } from './penalty.ts';
 import type { ExemptBucket, ReturnWorksheet } from './types.ts';
 import { useTaxForPurchase } from './use-tax.ts';
 import { computeVendorCompensationByMonth, LA_STATE_VENDOR_COMP } from './vendor-comp.ts';
@@ -150,9 +150,12 @@ export function prepareReturn(input: PrepareReturnInput): ReturnWorksheet {
   const normalized = { ...input, state: safeUpper(input.state) };
   const acc = collectSales(normalized);
   const use = collectUseTax(normalized.store, normalized, acc.monthlyStateTax);
-  const daysLate = resolveDaysLate(normalized);
+  const daysLate = daysLateForFiling(normalized.timely, resolveDaysLate(normalized));
   const vendor = laVendor(normalized, acc.monthlyStateTax, daysLate);
-  const penalty = normalized.state === 'LA' ? computeDelinquentPenaltyCents(acc.stateTax + use.stateUseTax, daysLate) : 0;
+  const unpaid = normalized.state === 'LA'
+    ? acc.stateTax + use.stateUseTax
+    : acc.stateTax + acc.localTax + use.stateUseTax + use.localUseTax;
+  const penalty = computeReturnPenaltyCents(normalized.state, unpaid, daysLate);
   const settled = normalized.state === 'LA' ? settleLa(acc, use, vendor, penalty) : settleGeneric(acc, use, vendor, penalty);
   return worksheetOf(normalized, { acc, use, vendor, penalty, daysLate, settled });
 }

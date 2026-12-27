@@ -5,7 +5,6 @@ import {
   DATE_ALIASES,
   DOLLAR_ALIASES,
   DOMICILE_ALIASES,
-  EXEMPT_DOLLAR_ALIASES,
   fieldText,
   fieldValue,
   JURISDICTION_ALIASES,
@@ -21,6 +20,8 @@ import {
 } from './columns.ts';
 import type { IntakeDefaults } from './intake-defaults.ts';
 import { centsAmount, dollarsToCents, transactionCountOf } from './money-intake.ts';
+import { saleAmountsOf } from './sale-amounts.ts';
+import { attachExemptionFields } from './sale-fields.ts';
 import type { PurchaseRecord, SaleRecord } from './types.ts';
 
 export const SALE_EXPECTED =
@@ -107,16 +108,16 @@ function withDomicile(code: string): { domicileCode?: string } {
   return code === '' ? {} : { domicileCode: code };
 }
 
-function attachSaleExtras(sale: SaleRecord, row: IntakeRow): SaleRecord {
+function attachSaleExtras(sale: SaleRecord, row: IntakeRow, exemptCents: number | undefined): SaleRecord {
   const tx = fieldValue(row, TX_ALIASES);
   const taxCollected = optionalTaxCents(row);
-  const exempt = fieldValue(row, EXEMPT_DOLLAR_ALIASES);
-  return {
+  const withMoney: SaleRecord = {
     ...sale,
     ...(tx === undefined ? {} : { transactionCount: transactionCountOf(tx) }),
     ...(taxCollected === undefined ? {} : { taxCollectedCents: taxCollected }),
-    ...(exempt === undefined ? {} : { exemptSalesCents: dollarsToCents(exempt, 'exempt_sales') }),
+    ...(exemptCents === undefined ? {} : { exemptSalesCents: exemptCents }),
   };
+  return attachExemptionFields(withMoney, row);
 }
 
 function requireLaParish(sale: SaleRecord): void {
@@ -127,16 +128,17 @@ function requireLaParish(sale: SaleRecord): void {
 
 /** Maps one buyer sales row onto a canonical SaleRecord. */
 export function saleFromIntake(row: IntakeRow, index: number, defaults?: IntakeDefaults): SaleRecord {
+  const amounts = saleAmountsOf(row, SALE_EXPECTED);
   const sale: SaleRecord = {
     saleId: saleIdOf(row, index),
     date: requireDate(row, 'Sale'),
     destinationState: stateOf(row, 'Sale state', defaults),
-    amountCents: amountCentsOf(row, 'Sale'),
+    amountCents: amounts.grossCents,
     ...withParish(parishOf(row, defaults)),
     ...withDomicile(domicileOf(row, defaults)),
   };
   requireLaParish(sale);
-  return attachSaleExtras(sale, row);
+  return attachSaleExtras(sale, row, amounts.exemptCents);
 }
 
 function taxPaidOf(row: IntakeRow): number {

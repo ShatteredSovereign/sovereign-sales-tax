@@ -75,3 +75,34 @@ export function computeDelinquentPenaltyCents(unpaidTaxCents: number, daysLate: 
   const base = unpaidTaxCents > 0 ? unpaidTaxCents : 0;
   return applyRatePpm(assertSafeCents(base, 'unpaidTaxCents'), periods * RATE_PPM_PER_PERIOD, 'half-up');
 }
+
+const TX_LATE_PPM = 50_000;
+const TX_LATE_OVER_30_PPM = 100_000;
+const TX_SECOND_TIER_DAYS = 30;
+
+/** Texas Tax Code §151.703: 5% for 1-30 days late, 10% after 30 days. */
+export function computeTexasPenaltyCents(unpaidTaxCents: number, daysLate: number): number {
+  if (!Number.isInteger(daysLate) || daysLate < 0) {
+    fail('INVALID_INPUT', 'daysLate must be a non-negative integer.');
+  }
+  if (daysLate <= 0) return 0;
+  const base = unpaidTaxCents > 0 ? unpaidTaxCents : 0;
+  const rate = daysLate > TX_SECOND_TIER_DAYS ? TX_LATE_OVER_30_PPM : TX_LATE_PPM;
+  return applyRatePpm(assertSafeCents(base, 'unpaidTaxCents'), rate, 'half-up');
+}
+
+/**
+ * Statutory late-filing penalty for a supported state.
+ * Louisiana uses La. R.S. 47:1602. Texas uses Tax Code §151.703.
+ * Other states use the 5% / 10% late-filing schedule.
+ */
+export function computeReturnPenaltyCents(state: string, unpaidTaxCents: number, daysLate: number): number {
+  if (state === 'LA') return computeDelinquentPenaltyCents(unpaidTaxCents, daysLate);
+  return computeTexasPenaltyCents(unpaidTaxCents, daysLate);
+}
+
+/** When a return is marked untimely with no measured delay, treat it as one day late. */
+export function daysLateForFiling(timely: boolean, daysLate: number): number {
+  if (daysLate > 0) return daysLate;
+  return timely ? 0 : 1;
+}

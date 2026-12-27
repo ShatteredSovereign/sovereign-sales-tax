@@ -15,6 +15,7 @@ import {
 import { parseRecords } from './csv.ts';
 import type { IntakeDefaults } from './intake-defaults.ts';
 import { purchaseFromIntake, SALE_EXPECTED, saleFromIntake } from './intake-map.ts';
+import { attachExemptionFields } from './sale-fields.ts';
 import type { IntakeRow } from './columns.ts';
 import type { PurchaseRecord, SaleRecord } from './types.ts';
 
@@ -106,7 +107,8 @@ function isCanonicalSale(rec: IntakeRow): boolean {
 export function canonicalizeSale(row: unknown, index: number): SaleRecord {
   const rec = asRecord(row);
   if (!isCanonicalSale(rec)) return saleFromIntake(rec, index);
-  return { ...(rec as SaleRecord), destinationState: requireStateCode(rec['destinationState'], 'destinationState') };
+  const sale = { ...(rec as SaleRecord), destinationState: requireStateCode(rec['destinationState'], 'destinationState') };
+  return attachExemptionFields(sale, rec);
 }
 
 /** Canonicalizes every sale on a client file. */
