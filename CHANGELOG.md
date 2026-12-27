@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tax-law updates
 
+## [0.2.0] - 2026-12-27
+
+- Clean Alpha release. Includes the Wave 1-3 fresh-buyer fixes: UI masks the EIN, renders structured entity-profile addresses, and shows dollar amounts instead of raw cents.
+
 ## [0.1.1] - 2026-12-26
 
 ### Features

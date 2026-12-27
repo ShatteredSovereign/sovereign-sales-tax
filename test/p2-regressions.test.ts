@@ -230,7 +230,7 @@ describe('changelog delta and Whats New', () => {
       assert.equal(shouldShowWhatsNew(statePath, '0.1.1'), true);
       const first = capture();
       assert.equal(await runCli(['whats-new', '--json'], first.io), 0);
-      assert.equal(readLastSeenVersion(statePath), '0.1.1');
+      assert.equal(readLastSeenVersion(statePath), '0.2.0');
       const second = capture();
       assert.equal(await runCli(['whats-new'], second.io), 0);
       assert.match(second.out.join('\n'), /No unseen release notes/);

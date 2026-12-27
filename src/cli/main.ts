@@ -3,6 +3,7 @@
  * check-update is manual and prints a local changelog delta when an update exists.
  */
 import { computeChangelogDelta } from '../changelog/delta.ts';
+import { compareSemver } from '../changelog/parse.ts';
 import { formatChangelogDelta } from '../changelog/format.ts';
 import { readLocalChangelogMarkdown } from '../changelog/load.ts';
 import { SalesTaxError } from '../core/errors.ts';
@@ -14,7 +15,10 @@ import { commandHandler } from './registry.ts';
 
 function localDelta(toVersion: string) {
   const markdown = readLocalChangelogMarkdown(undefined, process.cwd()) ?? '';
-  return computeChangelogDelta(markdown, PACKAGE_VERSION, toVersion);
+  // A release bump can land before npm publishes it, so the registry may still report an older version.
+  // Never compute the delta backwards: keep the upper bound at least at the installed version.
+  const upper = compareSemver(toVersion, PACKAGE_VERSION) < 0 ? PACKAGE_VERSION : toVersion;
+  return computeChangelogDelta(markdown, PACKAGE_VERSION, upper);
 }
 
 function statusLine(result: CheckUpdateResult): string {
