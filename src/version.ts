@@ -5,7 +5,7 @@
 /** npm package name. */
 export const PACKAGE_NAME = 'sovereign-sales-tax';
 /** Published semver for this build. */
-export const PACKAGE_VERSION = '0.1.1';
+export const PACKAGE_VERSION = '0.2.0';
 /** Rate and nexus table stamp. */
 export const TABLE_VERSION = '2026.12.26';
 /** ISO date of this tool release, used by offline update hints. */

@@ -29,8 +29,8 @@ describe('core money, dates, canonical, and update helpers', () => {
   it('canonicalizes objects with sorted keys', () => {
     assert.equal(canonicalJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
     assert.equal(canonicalEqual({ b: 1, a: 2 }, { a: 2, b: 1 }), true);
-    assert.equal(packageBanner(), 'sovereign-sales-tax 0.1.1');
-    assert.equal(isCurrentPackageVersion('0.1.1'), true);
+    assert.equal(packageBanner(), 'sovereign-sales-tax 0.2.0');
+    assert.equal(isCurrentPackageVersion('0.2.0'), true);
     assert.equal(tableReleaseLabel(), '2026.12.26 (2026-12-26)');
   });
 

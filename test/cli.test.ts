@@ -31,7 +31,7 @@ describe('CLI fail-closed flags', () => {
     assert.match(help.out.join('\n'), /license/);
     const ver = capture();
     assert.equal(await runCli(['--version'], ver.io), 0);
-    assert.match(ver.out.join('\n'), /0\.1\.1/);
+    assert.match(ver.out.join('\n'), /0\.2\.0/);
   });
 
   it('prints a redacted feedback draft without network access', async () => {

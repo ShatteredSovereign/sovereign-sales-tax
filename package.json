@@ -1,6 +1,6 @@
 {
   "name": "sovereign-sales-tax",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Standalone local-first multi-state and Louisiana parish sales and use tax engine for Sovereign Suite. Built with Grok Build.",
   "license": "MIT",
   "author": {
