@@ -1,6 +1,6 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
-import { clientReturnsScript } from './client-workpapers.ts';
+import { clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
 
 function clientDomHelpers(): string {
   return `
@@ -27,11 +27,27 @@ async function api(path, opts) {
 }
 function showTab(id) {
   document.querySelectorAll('nav button').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === id));
-  ['company', 'certs', 'returns', 'license'].forEach((name) => {
+  ['company', 'rates', 'certs', 'returns', 'license'].forEach((name) => {
     document.getElementById('panel-' + name).classList.toggle('hidden', name !== id);
   });
 }
-document.querySelectorAll('nav button').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+function showPanelError(id, err) {
+  const panel = $('panel-' + id);
+  if (!panel) return;
+  panel.replaceChildren();
+  panel.appendChild(el('h2', {}, id));
+  panel.appendChild(el('p', { class: 'danger' }, err instanceof Error ? err.message : String(err)));
+}
+async function renderTab(id, renderer) {
+  try { await renderer(); }
+  catch (err) { showPanelError(id, err); }
+}
+document.querySelectorAll('nav button').forEach((btn) => btn.addEventListener('click', () => {
+  const id = btn.dataset.tab;
+  showTab(id);
+  const renderers = { company: renderCompany, rates: renderRates, certs: renderCerts, returns: renderReturns, license: renderLicense };
+  if (renderers[id]) renderTab(id, renderers[id]);
+}));
 `;
 }
 
@@ -134,8 +150,23 @@ export function renderClientScript(): string {
   return [
     clientCoreScript(),
     clientCompanyScript(),
+    clientRatesScript(),
     clientCertsScript(),
     clientReturnsScript(),
     clientUpdatesScript(),
+    clientBootScript(),
   ].join('\n');
+}
+
+function clientBootScript(): string {
+  return `
+async function boot() {
+  await renderTab('company', renderCompany);
+  await renderTab('rates', renderRates);
+  await renderTab('certs', renderCerts);
+  await renderTab('returns', renderReturns);
+  await renderTab('license', renderLicense);
+}
+boot();
+`;
 }

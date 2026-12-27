@@ -1,6 +1,6 @@
 /** Economic nexus evaluation against rolling 12-month and calendar-year destination sales. */
-import { calendarYearStart, dateInRange, rollingTwelveMonthStart } from '../core/dates.ts';
-import { fail } from '../core/errors.ts';
+import { fail, safeUpper } from '../core/errors.ts';
+import { accumulateState } from './accumulate.ts';
 import { NEXUS_THRESHOLDS, type NexusThresholdRecord } from './thresholds-data.ts';
 
 /** Per-state flags that decide which receipts count toward nexus. */
@@ -44,13 +44,6 @@ export function inclusionFor(state: string, override?: NexusInclusionOverride): 
   });
 }
 
-function saleIncluded(sale: NexusSale, rule: NexusInclusionRule): boolean {
-  if (sale.isMarketplaceFacilitator === true && !rule.includeMarketplace) return false;
-  if (sale.isExemptResale === true && !rule.includeResale) return false;
-  if (sale.isExempt === true && !rule.includeExempt) return false;
-  return true;
-}
-
 export type NexusStatus = 'SAFE' | 'APPROACHING_NEXUS' | 'NEXUS_TRIGGERED' | 'NO_STATE_SALES_TAX';
 export type LegacyNexusStatus = 'APPROACHING' | 'TRIGGERED' | 'NO_SALES_TAX';
 export type NexusWindow = 'rolling-12' | 'calendar-year';
@@ -66,6 +59,7 @@ export interface NexusSale {
   readonly date: string;
   readonly destinationState: string;
   readonly amountCents: number;
+  readonly transactionCount?: number;
   readonly isMarketplaceFacilitator?: boolean;
   readonly isExemptResale?: boolean;
   readonly isExempt?: boolean;
@@ -93,14 +87,11 @@ const AK_ARSSTC_CENTS = 10_000_000;
 
 /** Returns the nexus threshold row for a state. */
 export function getNexusThreshold(state: string): NexusThresholdRecord {
-  const row = BY_STATE.get(state.trim().toUpperCase());
+  const code = safeUpper(state);
+  if (code === '') fail('INVALID_INPUT', 'State or DC code is required.');
+  const row = BY_STATE.get(code);
   if (!row) fail('UNSUPPORTED_STATE', `Unknown state or DC code: ${state}`);
   return row;
-}
-
-function windowBounds(asOf: string, window: NexusWindow): { start: string; end: string } {
-  if (window === 'calendar-year') return { start: calendarYearStart(asOf), end: asOf };
-  return { start: rollingTwelveMonthStart(asOf), end: asOf };
 }
 
 function ratioBps(actual: number, threshold: number | null): number | null {
@@ -143,29 +134,6 @@ function warningsFor(state: string, salesCents: number): string[] {
 
 function resolveWindow(window: NexusWindow | NexusStateOptions): NexusStateOptions {
   return typeof window === 'string' ? { window } : window;
-}
-
-function accumulateState(input: {
-  readonly sales: readonly NexusSale[];
-  readonly threshold: NexusThresholdRecord;
-  readonly asOf: string;
-  readonly window: NexusWindow;
-  readonly inclusion: NexusInclusionRule;
-}): { salesCents: number; grossCents: number; transactionCount: number } {
-  const { sales, threshold, asOf, window, inclusion } = input;
-  const { start, end } = windowBounds(asOf, window);
-  let salesCents = 0;
-  let grossCents = 0;
-  let transactionCount = 0;
-  for (const sale of sales) {
-    if (sale.destinationState.toUpperCase() !== threshold.state) continue;
-    if (!dateInRange(sale.date, start, end)) continue;
-    grossCents += sale.amountCents;
-    if (!saleIncluded(sale, inclusion)) continue;
-    salesCents += sale.amountCents;
-    transactionCount += 1;
-  }
-  return { salesCents, grossCents, transactionCount };
 }
 
 /** Evaluates one destination state for a measurement window. */

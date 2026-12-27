@@ -1,4 +1,5 @@
 /** Additive-safe parse/serialize for sovereign.entity-profile.v1. */
+import { safeUpper } from '../core/errors.ts';
 import { readAccountingMethod, readAddress, readFiscalYear, readState } from './books.ts';
 import {
   readDbaName,
@@ -73,7 +74,7 @@ export function emptyEntityProfile(input: {
     legalName: input.legalName,
     ein: '',
     address: '',
-    state: (input.state ?? '').trim().toUpperCase(),
+    state: safeUpper(input.state ?? ''),
     fiscalYearEnd: '12-31',
     fiscalYearStart: '01-01',
     accountingMethod: 'accrual',

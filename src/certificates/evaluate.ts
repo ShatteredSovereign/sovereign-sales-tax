@@ -1,5 +1,6 @@
 /** Exemption certificate evaluation on the transaction date. Fail-closed. */
 import { compareIsoDate, daysBetween } from '../core/dates.ts';
+import { safeUpper } from '../core/errors.ts';
 import type { ExemptionCertificate, PurchasePurpose } from '../store/types.ts';
 
 export type CertificateDiagnosticCode =
@@ -73,7 +74,7 @@ function renewalAlerts(cert: ExemptionCertificate, date: string): CertificateDia
 function certKind(cert: ExemptionCertificate): string {
   const type = typeof cert.type === 'string' ? cert.type.trim().toLowerCase() : '';
   if (type.length > 0) return type;
-  const form = typeof cert.form === 'string' ? cert.form.trim().toUpperCase() : '';
+  const form = safeUpper(cert.form);
   if (form.includes('R-1064') || form.includes('R1064')) return 'resale';
   return cert.reasonCode.trim().toLowerCase();
 }

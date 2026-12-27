@@ -1,5 +1,6 @@
 /** 50-state + Louisiana parish nexus tracker payload. */
 import { evaluateNexus } from '../nexus/evaluate.ts';
+import { nexusSalesFromStore } from '../nexus/sales.ts';
 import { listLouisianaParishes, listStateRates } from '../rates/lookup.ts';
 import { loadEntityProfileIfPresent } from '../profile/io.ts';
 import { maskAccountNumber } from '../profile/mask.ts';
@@ -13,17 +14,11 @@ function maskedTaxId(raw: string): string {
   return raw.trim().length === 0 ? '' : maskAccountNumber(raw);
 }
 
-/** Builds the nexus tracker view model. */
+/** Builds the nexus tracker view model. Empty stores return SAFE rows, never HTTP 400. */
 export function nexusPayload(dir: string, asOf: string): unknown {
   const ctx = ensureUiStore(dir);
   const profile = loadEntityProfileIfPresent(dir) ?? ctx.profile;
-  const sales = ctx.store.sales.map((row) => ({
-    date: row.date,
-    destinationState: row.destinationState,
-    amountCents: row.amountCents,
-    ...(row.isMarketplaceFacilitator === true ? { isMarketplaceFacilitator: true } : {}),
-    ...(row.isExemptResale === true ? { isExemptResale: true } : {}),
-  }));
+  const sales = nexusSalesFromStore(ctx.store.sales);
   const evaluations = evaluateNexus(sales, asOf, 'rolling-12');
   const byState = new Map(evaluations.map((row) => [row.state, row]));
   const states = listStateRates().map((row) => ({
@@ -38,5 +33,13 @@ export function nexusPayload(dir: string, asOf: string): unknown {
     name: row.name,
     taxId: maskedTaxId(parishTaxId(profile.stateTaxIds, row.slug)),
   }));
-  return { asOf, homeState: profile.state, states, parishes };
+  return {
+    asOf,
+    homeState: profile.state,
+    salesCount: sales.length,
+    empty: sales.length === 0,
+    states,
+    parishes,
+    evaluations,
+  };
 }

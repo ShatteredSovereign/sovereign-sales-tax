@@ -1,5 +1,5 @@
 /** stateRegistrations, stateTaxIds, and payrollAccountIds readers. */
-import { fail } from '../core/errors.ts';
+import { fail, safeUpper } from '../core/errors.ts';
 import { copyUnknownKeys, isRecord } from './safe.ts';
 import { aliasedText, optionalText } from './text.ts';
 import type { EntityProfileStateRegistration, ProfileRecord } from './types.ts';
@@ -12,7 +12,7 @@ const US_STATE = /^[A-Za-z]{2}$/;
 
 function readUsState(value: string, label: string): string {
   if (!US_STATE.test(value.trim())) fail('INVALID_INPUT', `${label} must be a 2-letter US state or DC code.`);
-  return value.trim().toUpperCase();
+  return safeUpper(value);
 }
 
 function requireRegText(rec: Record<string, unknown>, key: string, label: string): string {
@@ -64,7 +64,7 @@ export function readIdMap(value: unknown, label: string): Record<string, string>
 
 function mapKeyState(key: string): string {
   const token = key.split(/[:_-]/)[0] ?? key;
-  return token.trim().toUpperCase();
+  return safeUpper(token);
 }
 
 function regsFromMap(

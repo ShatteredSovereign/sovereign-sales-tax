@@ -1,6 +1,6 @@
 /** Address, state, fiscal year, and accounting-method readers. */
+import { fail, safeUpper } from '../core/errors.ts';
 import { isIsoDate } from '../core/dates.ts';
-import { fail } from '../core/errors.ts';
 import { copyUnknownKeys, isRecord } from './safe.ts';
 import { aliasedText, optionalText, put } from './text.ts';
 import {
@@ -20,7 +20,7 @@ const US_STATE = /^[A-Za-z]{2}$/;
 
 function readUsState(value: string, label: string): string {
   if (!US_STATE.test(value.trim())) fail('INVALID_INPUT', `${label} must be a 2-letter US state or DC code.`);
-  return value.trim().toUpperCase();
+  return safeUpper(value);
 }
 
 function readAddressObject(rec: Record<string, unknown>): EntityProfileAddress {

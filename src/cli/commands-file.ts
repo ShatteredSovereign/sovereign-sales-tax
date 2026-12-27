@@ -1,6 +1,8 @@
 /** nexus, cert-add, return-prep, export-gl, rollover, archive CLI commands. */
 import { exportGlRemittance } from '../bridge/index.ts';
 import { evaluateNexus } from '../nexus/index.ts';
+import { nexusSalesFromStore } from '../nexus/sales.ts';
+import { withDefaultDomicile } from '../rates/domicile.ts';
 import {
   periodBounds,
   prepareReturn,
@@ -8,8 +10,9 @@ import {
   worksheetToCsv,
   worksheetToMarkdown,
 } from '../returns/index.ts';
+import { canonicalizeSales, readPurchasesFile, readSalesFile } from '../store/intake.ts';
 import { exportClientArchive, loadClientStore, rolloverClientYear, saveClientStore } from '../store/index.ts';
-import type { FilingFrequency, PurchaseRecord, SaleRecord } from '../store/types.ts';
+import type { FilingFrequency } from '../store/types.ts';
 import { storeDir } from './commands-core.ts';
 import {
   CliUsageError,
@@ -17,7 +20,6 @@ import {
   optionalFlag,
   parseIntFlag,
   parseTimelyFlag,
-  readJsonFile,
   requireFlag,
   type CliIo,
 } from './parse.ts';
@@ -30,8 +32,14 @@ function asFrequency(raw: string): FilingFrequency {
 function mergeSales(dir: string, clientId: string, salesPath: string | undefined, purchasesPath: string | undefined): void {
   if (!salesPath && !purchasesPath) return;
   const store = loadClientStore(dir, clientId);
-  if (salesPath) store.sales = [...store.sales, ...(readJsonFile(salesPath) as SaleRecord[])];
-  if (purchasesPath) store.purchases = [...store.purchases, ...(readJsonFile(purchasesPath) as PurchaseRecord[])];
+  if (salesPath) store.sales = [...canonicalizeSales(store.sales), ...readSalesFile(salesPath)].map((row) => withDefaultDomicile(row));
+  if (purchasesPath) store.purchases = [...store.purchases, ...readPurchasesFile(purchasesPath)].map((row) => withDefaultDomicile(row));
+  saveClientStore(dir, store);
+}
+
+function canonicalizeStoreSales(dir: string, clientId: string): void {
+  const store = loadClientStore(dir, clientId);
+  store.sales = canonicalizeSales(store.sales).map((row) => withDefaultDomicile(row));
   saveClientStore(dir, store);
 }
 
@@ -40,20 +48,14 @@ export function cmdNexus(flags: ReadonlyMap<string, string | true>, io: CliIo): 
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
   mergeSales(dir, clientId, optionalFlag(flags, 'sales'), undefined);
+  canonicalizeStoreSales(dir, clientId);
   const store = loadClientStore(dir, clientId);
   const windowRaw = optionalFlag(flags, 'window') ?? 'rolling-12';
   if (windowRaw !== 'rolling-12' && windowRaw !== 'calendar-year') {
     throw new CliUsageError('--window must be rolling-12 or calendar-year.');
   }
   const asOf = optionalFlag(flags, 'as-of') ?? `${String(store.taxYear)}-12-31`;
-  const sales = store.sales.map((row) => ({
-    date: row.date,
-    destinationState: row.destinationState,
-    amountCents: row.amountCents,
-    ...(row.isMarketplaceFacilitator === true ? { isMarketplaceFacilitator: true } : {}),
-    ...(row.isExemptResale === true ? { isExemptResale: true } : {}),
-  }));
-  const result = evaluateNexus(sales, asOf, windowRaw);
+  const result = evaluateNexus(nexusSalesFromStore(store.sales), asOf, windowRaw);
   emit(io, flags.get('json') === true, result, result.map((row) => `${row.state} ${row.status} ${String(row.salesCents)}c/${String(row.transactionCount)}`).join('\n'));
   return 0;
 }
@@ -102,6 +104,7 @@ function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
   mergeSales(dir, clientId, optionalFlag(flags, 'sales'), optionalFlag(flags, 'purchases'));
+  canonicalizeStoreSales(dir, clientId);
   const store = loadClientStore(dir, clientId);
   const frequency = asFrequency(optionalFlag(flags, 'frequency') ?? 'monthly');
   const year = parseIntFlag(optionalFlag(flags, 'year') ?? String(store.taxYear), '--year');

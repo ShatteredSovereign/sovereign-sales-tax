@@ -122,10 +122,10 @@ export function exportGlUseTaxAccrual(input: {
 }
 
 function remittanceCash(ws: ReturnWorksheet): number {
-  return ws.stateTaxCents + ws.stateUseTaxCents - ws.vendorCompensationCents + ws.penaltyCents;
+  return ws.stateTaxCents + ws.localTaxCents + ws.useTaxCents - ws.vendorCompensationCents + ws.penaltyCents;
 }
 
-/** JE-3 remittance: relieve 2150 + 2160 and credit cash + vendor compensation. Never debits use-tax expense. */
+/** JE-3 remittance: relieve 2150 + 2155 + 2160 and credit cash + vendor compensation. Never debits use-tax expense. */
 export function exportGlRemittance(
   ws: ReturnWorksheet,
   date: string,
@@ -136,9 +136,10 @@ export function exportGlRemittance(
   if (cash < 0) fail('INVALID_AMOUNT', 'Vendor compensation exceeds tax due.');
   const lines: AjeLine[] = [];
   pushIf(lines, line(gl.stateSalesTaxPayable, ws.stateTaxCents, 0, 'Relieve state sales tax payable'));
-  pushIf(lines, line(gl.useTaxPayable, ws.stateUseTaxCents, 0, 'Relieve use tax payable'));
+  pushIf(lines, line(gl.localSalesTaxPayable, ws.localTaxCents, 0, 'Relieve local/parish sales tax payable'));
+  pushIf(lines, line(gl.useTaxPayable, ws.useTaxCents, 0, 'Relieve use tax payable'));
   pushIf(lines, line(gl.penaltyExpense, ws.penaltyCents, 0, 'Delinquent filing or payment penalty'));
-  pushIf(lines, line(gl.cash, 0, cash, 'Remit state sales and use tax'));
+  pushIf(lines, line(gl.cash, 0, cash, 'Remit state, local, and use tax'));
   pushIf(lines, line(gl.vendorCompensationIncome, 0, ws.vendorCompensationCents, 'Timely filing and payment vendor compensation'));
   return seal(date, `JE-3 Sales and use tax remittance ${ws.periodKey}`, lines);
 }

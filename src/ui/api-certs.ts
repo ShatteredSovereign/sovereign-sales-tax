@@ -1,5 +1,6 @@
 /** Exemption certificate list/add/verify handlers. */
 import { evaluateExemption } from '../certificates/evaluate.ts';
+import { safeUpper } from '../core/errors.ts';
 import type { CertificateKind, ExemptionCertificate, PurchasePurpose } from '../store/types.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
@@ -37,7 +38,7 @@ function certFromBody(body: UiRequestBody): ExemptionCertificate {
     certificateId: firstString(body, ['certificateId'], number),
     customerId: firstString(body, ['customerId', 'customer']),
     certificateNumber: number,
-    issuingState: firstString(body, ['issuingState', 'state']).toUpperCase(),
+    issuingState: safeUpper(firstString(body, ['issuingState', 'state'])),
     reasonCode,
     issueDate: firstString(body, ['issueDate', 'issued']),
     expirationDate: expires === '' ? null : expires,
@@ -77,7 +78,7 @@ export function verifyCertPayload(dir: string, body: UiRequestBody): unknown {
     certificates: ctx.store.certificates,
     certificateId: asString(body['certificateId'] ?? body['certificateNumber']),
     customerId: asString(body['customerId']),
-    issuingState: asString(body['issuingState'] ?? body['state'], ctx.profile.state || 'LA').toUpperCase(),
+    issuingState: safeUpper(asString(body['issuingState'] ?? body['state'], ctx.profile.state || 'LA')) || 'LA',
     transactionDate: asString(body['transactionDate'] ?? body['date'], `${String(ctx.store.taxYear)}-06-15`),
     ...(purpose === undefined ? {} : { purchasePurpose: purpose }),
   });

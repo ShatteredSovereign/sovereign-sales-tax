@@ -3,6 +3,7 @@ import { computeChangelogDelta } from '../changelog/delta.ts';
 import { formatChangelogDelta } from '../changelog/format.ts';
 import { readLocalChangelogMarkdown } from '../changelog/load.ts';
 import { fail } from '../core/errors.ts';
+import { EMBEDDED_LICENSE_PUBLIC_KEY } from '../support/license-public-key.ts';
 import { activateLicenseKey, getActiveLicenseStatus } from '../support/license-store.ts';
 import { checkForUpdate } from '../updates/check-update.ts';
 import { PACKAGE_NAME, PACKAGE_VERSION } from '../version.ts';
@@ -33,7 +34,8 @@ export async function checkUpdatePayload(): Promise<unknown> {
 
 /** Re-verified PII-free license status for the License & Updates panel. */
 export function licenseStatusPayload(dir: string, publicKey: string | null): unknown {
-  return getActiveLicenseStatus(resolveUiStoreDir(dir), publicKey);
+  const status = getActiveLicenseStatus(resolveUiStoreDir(dir), publicKey);
+  return { ...status, publicKey: publicKey ?? EMBEDDED_LICENSE_PUBLIC_KEY };
 }
 
 function licenseKeyOf(body: UiRequestBody): string {

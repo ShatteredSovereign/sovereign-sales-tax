@@ -48,7 +48,7 @@ function fillCertForm(form, cert) {
   ['customerId','certificateNumber','issuingState','reasonCode','issueDate','expirationDate'].forEach((name) => {
     form.elements[name].value = cert[name] || '';
   });
-  form.elements.purchasePurpose.value = (cert.purchasePurpose || cert.type || cert.reasonCode || 'resale').toLowerCase();
+  form.elements.purchasePurpose.value = String(cert.purchasePurpose || cert.type || cert.reasonCode || 'resale').toLowerCase();
 }
 function selectCertRows(panel, form, certs) {
   fillCertForm(form, certs[certs.length - 1]);
@@ -135,29 +135,6 @@ function licenseActivateForm(): string {
 `;
 }
 
-function licenseBootScript(): string {
-  return `
-async function boot() {
-  await renderCompany();
-  await renderCerts();
-  await renderReturns();
-  await renderLicense();
-}
-boot().catch((err) => {
-  const panel = $('panel-company');
-  panel.textContent = err instanceof Error ? err.message : String(err);
-});
-document.querySelectorAll('nav button').forEach((btn) => {
-  if (btn.dataset.tab !== 'license') return;
-  btn.addEventListener('click', () => {
-    renderLicense().catch((err) => {
-      $('panel-license').textContent = err instanceof Error ? err.message : String(err);
-    });
-  });
-});
-`;
-}
-
 /** License status, activation, What's New, and the manual update check. */
 export function clientUpdatesScript(): string {
   return `${licenseStatusLines()}
@@ -169,6 +146,7 @@ async function renderLicense() {
   const statusPre = el('pre', { class: 'hint' });
   statusPre.textContent = licenseLines(status);
   panel.appendChild(statusPre);
+  panel.appendChild(el('p', { class: 'hint' }, 'Verification public key: ' + (status.publicKey || '')));
 ${licenseActivateForm()}
   const local = await api('/api/updates');
   panel.appendChild(el('p', {}, 'Installed version ' + local.version));
@@ -184,6 +162,5 @@ ${licenseActivateForm()}
   panel.appendChild(btn);
   panel.appendChild(remote);
 }
-${licenseBootScript()}
 `;
 }

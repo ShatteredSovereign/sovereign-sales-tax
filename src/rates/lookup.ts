@@ -1,6 +1,6 @@
 /** Jurisdiction lookup for state baselines, Louisiana parishes, and custom overrides. */
+import { fail, safeLower, safeUpper } from '../core/errors.ts';
 import { assertIsoDate } from '../core/dates.ts';
-import { fail } from '../core/errors.ts';
 import { LOUISIANA_PARISHES } from './louisiana-data.ts';
 import { STATE_RATES } from './states-data.ts';
 import type {
@@ -33,13 +33,43 @@ export function listLouisianaParishes(): readonly LouisianaParishRecord[] {
 
 /** Looks up a state rate record or fails closed. */
 export function getStateRate(state: string): StateRateRecord {
-  const row = STATE_BY_CODE.get(state.trim().toUpperCase());
+  const code = safeUpper(state);
+  if (code === '') fail('INVALID_INPUT', 'State or DC code is required.');
+  const row = STATE_BY_CODE.get(code);
   if (!row) fail('UNSUPPORTED_STATE', `Unknown state or DC code: ${state}`);
   return row;
 }
 
-/** Looks up a Louisiana parish by slug, code, or name. */
+function stripPlacePrefix(key: string): string {
+  return key.replace(/^city-of-/, '').replace(/^town-of-/, '');
+}
+
+function domicileNameKeys(name: string): readonly string[] {
+  const key = normalizeKey(name);
+  return [key, stripPlacePrefix(key)];
+}
+
+function findParishByDomicileName(raw: string): LouisianaParishRecord | undefined {
+  const wanted = stripPlacePrefix(normalizeKey(raw));
+  for (const parish of LOUISIANA_PARISHES) {
+    const hit = parish.domiciles.find((domicile) => domicileNameKeys(domicile.name).includes(wanted) || domicileNameKeys(domicile.name).includes(normalizeKey(raw)));
+    if (hit) return parish;
+  }
+  return undefined;
+}
+
+/** Looks up a domicile inside a parish by code or city/district name. */
+export function findLouisianaDomicile(parish: LouisianaParishRecord, domicile: string): LouisianaDomicileRecord | undefined {
+  const raw = domicile.trim();
+  const byCode = parish.domiciles.find((row) => row.domicileCode === raw);
+  if (byCode) return byCode;
+  const wanted = stripPlacePrefix(normalizeKey(raw));
+  return parish.domiciles.find((row) => domicileNameKeys(row.name).includes(wanted) || domicileNameKeys(row.name).includes(normalizeKey(raw)));
+}
+
+/** Looks up a Louisiana parish by slug, code, name, or city domicile. */
 export function getLouisianaParish(parish: string): LouisianaParishRecord {
+  if (safeLower(parish) === '') fail('INVALID_INPUT', 'Louisiana parish is required.');
   const raw = parish.trim();
   const bySlug = PARISH_BY_SLUG.get(normalizeKey(raw));
   if (bySlug) return bySlug;
@@ -47,11 +77,9 @@ export function getLouisianaParish(parish: string): LouisianaParishRecord {
   if (byCode) return byCode;
   const byName = PARISH_BY_NAME.get(normalizeKey(raw.endsWith('Parish') ? raw : `${raw} Parish`));
   if (byName) return byName;
+  const byCity = findParishByDomicileName(raw);
+  if (byCity) return byCity;
   fail('UNSUPPORTED_PARISH', `Unknown Louisiana parish: ${parish}`);
-}
-
-function findDomicile(parish: LouisianaParishRecord, domicileCode: string): LouisianaDomicileRecord | undefined {
-  return parish.domiciles.find((row) => row.domicileCode === domicileCode);
 }
 
 function applyOverride(
@@ -78,8 +106,9 @@ function resolveLouisiana(
 ): ResolvedRate {
   const parish = getLouisianaParish(parishKey);
   const state = getStateRate('LA');
-  const code = domicileCode ?? parish.defaultDomicileCode;
-  const domicile = applyOverride(code, overrides, date) ?? findDomicile(parish, code);
+  const named = domicileCode === undefined ? findLouisianaDomicile(parish, parishKey) : undefined;
+  const code = domicileCode ?? named?.domicileCode ?? parish.defaultDomicileCode;
+  const domicile = applyOverride(code, overrides, date) ?? findLouisianaDomicile(parish, code);
   if (!domicile) fail('UNSUPPORTED_DOMICILE', `Unknown domicile ${code} in ${parish.name}. Supply a custom override.`);
   const stateVersion = selectRateVersion(state.versions, date, 'Louisiana state');
   const localVersion = selectRateVersion(domicile.versions, date, `${parish.name} local`);

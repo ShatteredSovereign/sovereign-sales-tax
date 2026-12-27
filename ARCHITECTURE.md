@@ -6,7 +6,7 @@
 2. **`src/rates/`**: Versioned state and Louisiana parish tables, lookup, and `computeLineTaxCents`.
 3. **`src/nexus/`**: Economic nexus thresholds and SAFE / APPROACHING_NEXUS / NEXUS_TRIGGERED evaluation.
 4. **`src/certificates/`**: Exemption certificate evaluation on the transaction date.
-5. **`src/store/`**: Atomic JSON client files, YoY rollover, and SHA-256 client-binder archives.
+5. **`src/store/`**: Atomic JSON client files, flexible CSV/JSON sales intake, YoY rollover, and SHA-256 client-binder archives.
 6. **`src/returns/`**: Period worksheets, vendor compensation, Markdown/CSV export.
 7. **`src/bridge/`**: Balanced `sovereign.accounting.aje.v1` remittance journals.
 8. **`src/cli/`**: Fail-closed `sst` command line.

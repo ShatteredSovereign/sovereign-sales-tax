@@ -26,6 +26,7 @@ export function renderUiHtml(csrfToken: string): string {
   <div class="brand">${renderSovereignCrownSvg()}<div>Sovereign Sales Tax<div class="muted">Local-first · v${escapeHtml(PACKAGE_VERSION)}</div></div></div>
   <nav>
     ${tabButton('company', 'Company & Nexus', true)}
+    ${tabButton('rates', 'Rate Lookup', false)}
     ${tabButton('certs', 'Exemption Certificates', false)}
     ${tabButton('returns', 'Return Prep & GL', false)}
     ${tabButton('license', 'License & Updates', false)}
@@ -33,6 +34,7 @@ export function renderUiHtml(csrfToken: string): string {
 </header>
 <main>
   <section id="panel-company" class="panel"></section>
+  <section id="panel-rates" class="panel hidden"></section>
   <section id="panel-certs" class="panel hidden"></section>
   <section id="panel-returns" class="panel hidden"></section>
   <section id="panel-license" class="panel hidden"></section>
