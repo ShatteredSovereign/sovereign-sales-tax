@@ -11,12 +11,17 @@ import {
   cmdRollover,
 } from './commands-file.ts';
 import { cmdFeedback } from './feedback.ts';
+import { cmdLicense } from './license.ts';
 import type { CliIo } from './parse.ts';
 import { cmdUi } from './ui.ts';
 import { cmdWhatsNew } from './whats-new.ts';
 
 /** Handler for one CLI command. */
-export type CommandHandler = (flags: ReadonlyMap<string, string | true>, io: CliIo) => number | Promise<number>;
+export type CommandHandler = (
+  flags: ReadonlyMap<string, string | true>,
+  io: CliIo,
+  positionals?: readonly string[],
+) => number | Promise<number>;
 
 /** Looks up a command handler, including check-update supplied by the caller. */
 export function commandHandler(command: string, checkUpdate: CommandHandler): CommandHandler | undefined {
@@ -33,6 +38,7 @@ export function commandHandler(command: string, checkUpdate: CommandHandler): Co
     ['check-update', checkUpdate],
     ['whats-new', cmdWhatsNew],
     ['ui', cmdUi],
+    ['license', cmdLicense],
     ['feedback', cmdFeedback],
   ]);
   return commands.get(command);

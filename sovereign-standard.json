@@ -19,7 +19,8 @@
       "src/cli/commands-file.ts",
       "src/cli/feedback.ts",
       "src/cli/registry.ts",
-      "src/cli/ui.ts"
+      "src/cli/ui.ts",
+      "src/cli/license.ts"
     ]
   },
   "security": {

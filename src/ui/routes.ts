@@ -5,7 +5,7 @@ import { addCertPayload, listCertsPayload, verifyCertPayload } from './api-certs
 import { nexusPayload } from './api-nexus.ts';
 import { readProfilePayload, writeProfilePayload } from './api-profile.ts';
 import { prepReturnPayload } from './api-returns.ts';
-import { checkUpdatePayload, whatsNewPayload } from './api-updates.ts';
+import { activateLicensePayload, checkUpdatePayload, licenseStatusPayload, whatsNewPayload } from './api-updates.ts';
 import { renderClientScript } from './client-js.ts';
 import { renderUiHtml } from './html.ts';
 import {
@@ -23,6 +23,7 @@ import { renderStylesheet } from './styles.ts';
 export interface UiRouteContext {
   readonly dir: string;
   readonly csrfToken: string;
+  readonly licensePublicKey: string | null;
 }
 
 function pathOf(req: IncomingMessage): string {
@@ -59,6 +60,7 @@ async function handlePost(req: IncomingMessage, res: ServerResponse, ctx: UiRout
     ['/api/certs', () => addCertPayload(ctx.dir, body)],
     ['/api/certs/verify', () => verifyCertPayload(ctx.dir, body)],
     ['/api/returns/prep', () => prepReturnPayload(ctx.dir, body)],
+    ['/api/license/activate', () => activateLicensePayload(ctx.dir, body, ctx.licensePublicKey)],
   ]);
   const writer = writers.get(path);
   if (writer === undefined) return false;
@@ -76,6 +78,7 @@ function handleGet(req: IncomingMessage, res: ServerResponse, ctx: UiRouteContex
     ['/api/nexus', () => { sendJson(res, HTTP_OK, nexusPayload(ctx.dir, queryOf(req, 'as-of') ?? '2026-12-31')); }],
     ['/api/certs', () => { sendJson(res, HTTP_OK, listCertsPayload(ctx.dir)); }],
     ['/api/updates', () => { sendJson(res, HTTP_OK, whatsNewPayload()); }],
+    ['/api/license', () => { sendJson(res, HTTP_OK, licenseStatusPayload(ctx.dir, ctx.licensePublicKey)); }],
   ]);
   const handler = pages.get(path);
   if (handler === undefined) return false;

@@ -1,5 +1,6 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
-import { clientCertsScript, clientReturnsScript, clientUpdatesScript } from './client-workpapers.ts';
+import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
+import { clientReturnsScript } from './client-workpapers.ts';
 
 function clientDomHelpers(): string {
   return `

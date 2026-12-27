@@ -17,6 +17,7 @@ const COMMAND_LINES = [
   '  check-update             Check npm for a newer version (manual only)',
   '  whats-new                Show local What\'s New notes (--all|--peek)',
   '  ui                       Start the loopback local web UI (--host|--port|--open)',
+  '  license                  Show or activate an offline Ed25519 license (status|activate)',
   '  feedback                 Print a redacted GitHub issue draft (no network)',
 ] as const;
 

@@ -48,6 +48,8 @@ sst export-client-archive --dir ./sales-tax --client-id ACME --out acme-2026.jso
 sst check-update --json
 sst whats-new
 sst ui --dir ./sales-tax --host 127.0.0.1 --port 4176 --open
+sst license status --dir ./sales-tax --json
+sst license activate "$SOV1_KEY" --dir ./sales-tax
 ```
 
 Unknown flags and unknown commands exit 2 with a stderr error.
@@ -55,6 +57,8 @@ Unknown flags and unknown commands exit 2 with a stderr error.
 `sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`). It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN, and state/parish tax IDs. The same file prefills `sst init` so company identity is typed once.
 
 `check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry, prints the local `CHANGELOG.md` delta, and installs nothing. `whats-new` reads local files only and refuses vault paths.
+
+`sst license status` and `sst license activate <key>` verify Infinite Systems `SOV1` Ed25519 keys entirely offline. Standalone `sovereign-sales-tax` keys and Business (`standard`), Solo CPA (`complex`), and Multi-Partner Firm (`full-practice`) bundle keys are accepted. After the update window, including the 2-Year Early Adopter Update Guarantee, the install stays on perpetual fallback. Status output shows a key fingerprint only. Set `SOVEREIGN_LICENSE_PUBLIC_KEY` or pass `--public-key-file` when the verification public key is not embedded in the build.
 
 ## Money math
 
@@ -104,7 +108,7 @@ npm run build
 npm run verify
 ```
 
-CI runs on Ubuntu, macOS, and Windows with Node 22.
+CI runs on Ubuntu, macOS, and Windows with Node 22 and Node 24.
 
 ## License
 
