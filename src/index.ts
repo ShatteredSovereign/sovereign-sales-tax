@@ -19,13 +19,16 @@ export {
   loadEntityProfileIfPresent,
   parseEntityProfile,
   saveEntityProfile,
+  serializeEntityProfile,
 } from './profile/index.ts';
 export type { EntityProfile } from './profile/index.ts';
 export { startSalesTaxUiServer } from './ui/index.ts';
 export {
   activateLicenseKey,
+  EMBEDDED_LICENSE_PUBLIC_KEY,
   getActiveLicenseStatus,
   isVersionEntitled,
+  resolveLicensePublicKey,
   verifyLicenseEntitlement,
 } from './support/index.ts';
 export type { ActiveLicenseStatus, LicenseEntitlement } from './support/index.ts';

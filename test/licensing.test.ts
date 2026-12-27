@@ -15,7 +15,7 @@ import { licenseStatusLabels } from '../src/ui/client-license.ts';
 import { returnsPanelTitle } from '../src/ui/client-workpapers.ts';
 import { startSalesTaxUiServer } from '../src/ui/server.ts';
 import { isIsoDate, loadLicensePublicKey } from '../src/support/licensing.ts';
-import { resolveLicensePublicKey } from '../src/support/license-public-key.ts';
+import { EMBEDDED_LICENSE_PUBLIC_KEY, resolveLicensePublicKey } from '../src/support/license-public-key.ts';
 import {
   readVerifiedLicenseMeta,
   salesTaxGateFailure,
@@ -250,6 +250,22 @@ describe('license activation store', () => {
     }
   });
 
+  it('falls back to the embedded production key and lets overrides win', () => {
+    assert.equal(EMBEDDED_LICENSE_PUBLIC_KEY, '_iYZmfKxGXABBr_iJ0CnDiTjaQaJOW7SZn9J50yg6LQ');
+    assert.equal(Buffer.from(EMBEDDED_LICENSE_PUBLIC_KEY, 'base64url').length, 32);
+    assert.equal(resolveLicensePublicKey(), EMBEDDED_LICENSE_PUBLIC_KEY);
+    assert.equal(resolveLicensePublicKey(undefined, undefined), EMBEDDED_LICENSE_PUBLIC_KEY);
+    const dir = tmpDir();
+    try {
+      const file = join(dir, 'override.txt');
+      writeFileSync(file, PUBLIC_RAW);
+      assert.equal(resolveLicensePublicKey(file, EMBEDDED_LICENSE_PUBLIC_KEY), PUBLIC_RAW);
+      assert.equal(resolveLicensePublicKey(undefined, PUBLIC_RAW), PUBLIC_RAW);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('resolves the public key from a file or the environment', () => {
     const dir = tmpDir();
     const prev = process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'];
@@ -257,11 +273,11 @@ describe('license activation store', () => {
       const file = join(dir, 'pub.txt');
       writeFileSync(file, `  ${PUBLIC_RAW}\n`);
       assert.equal(resolveLicensePublicKey(file), PUBLIC_RAW);
-      assert.equal(resolveLicensePublicKey(join(dir, 'missing.txt')), null);
+      assert.equal(resolveLicensePublicKey(join(dir, 'missing.txt')), EMBEDDED_LICENSE_PUBLIC_KEY);
       assert.equal(resolveLicensePublicKey(undefined, PUBLIC_RAW), PUBLIC_RAW);
-      assert.equal(resolveLicensePublicKey(undefined, '  '), null);
+      assert.equal(resolveLicensePublicKey(undefined, '  '), EMBEDDED_LICENSE_PUBLIC_KEY);
       writeFileSync(join(dir, 'empty.txt'), '   \n');
-      assert.equal(resolveLicensePublicKey(join(dir, 'empty.txt')), null);
+      assert.equal(resolveLicensePublicKey(join(dir, 'empty.txt')), EMBEDDED_LICENSE_PUBLIC_KEY);
     } finally {
       if (prev === undefined) delete process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'];
       else process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'] = prev;
@@ -298,7 +314,7 @@ describe('sst license CLI and UI', () => {
       const prev = process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'];
       delete process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'];
       try {
-        assert.equal(await runCli(['license', 'activate', key, '--dir', dir], noPub.io), 2);
+        assert.equal(await runCli(['license', 'activate', key, '--dir', dir], noPub.io), 1);
       } finally {
         if (prev !== undefined) process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'] = prev;
       }

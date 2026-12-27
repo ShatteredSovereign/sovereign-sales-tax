@@ -39,7 +39,7 @@ export function ensureUiStore(dir: string): { readonly storeDir: string; readonl
   const loaded = profileOrEmpty(dir, storeDir);
   const profile = loaded ?? emptyEntityProfile({ companyId: 'COMPANY', legalName: 'Company' });
   const ids = clientIdsIn(storeDir);
-  const clientId = ids[0] ?? profile.companyId;
+  const clientId = ids[0] ?? profile.companyId ?? profile.clientId ?? 'COMPANY';
   const store = initClientStore(storeDir, {
     clientId,
     clientName: profile.legalName || clientId,

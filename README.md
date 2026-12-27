@@ -54,11 +54,11 @@ sst license activate "$SOV1_KEY" --dir ./sales-tax
 
 Unknown flags and unknown commands exit 2 with a stderr error.
 
-`sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`). It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN, and state/parish tax IDs. The same file prefills `sst init` so company identity is typed once.
+`sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`). It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN (`**-***XXXX`), and masked state/parish tax IDs (`****XXXX`). The same file prefills `sst init` so company identity is typed once. `companyId` is optional; `clientId` is accepted as well.
 
 `check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry, prints the local `CHANGELOG.md` delta, and installs nothing. `whats-new` reads local files only and refuses vault paths.
 
-`sst license status` and `sst license activate <key>` verify Infinite Systems `SOV1` Ed25519 keys entirely offline. Standalone `sovereign-sales-tax` keys and Business (`standard`), Solo CPA (`complex`), and Multi-Partner Firm (`full-practice`) bundle keys are accepted. After the update window, including the 2-Year Early Adopter Update Guarantee, the install stays on perpetual fallback. Status output shows a key fingerprint only. Set `SOVEREIGN_LICENSE_PUBLIC_KEY` or pass `--public-key-file` when the verification public key is not embedded in the build.
+`sst license status` and `sst license activate <key>` verify Infinite Systems `SOV1` Ed25519 keys entirely offline. Standalone `sovereign-sales-tax` keys and Business (`standard`), Solo CPA (`complex`), and Multi-Partner Firm (`full-practice`) bundle keys are accepted. After the update window, including the 2-Year Early Adopter Update Guarantee, the install stays on perpetual fallback. Status output shows a key fingerprint only. The Infinite Systems LLC verification public key is embedded in the build. Pass `--public-key-file` or set `SOVEREIGN_LICENSE_PUBLIC_KEY` to override it.
 
 ## Money math
 

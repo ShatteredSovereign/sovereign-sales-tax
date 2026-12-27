@@ -33,7 +33,9 @@ function printStatus(flags: ReadonlyMap<string, string | true>, io: CliIo, statu
 
 function requirePublicKey(flags: ReadonlyMap<string, string | true>): string {
   const key = publicKeyOf(flags);
-  if (key === null) throw new CliUsageError('Ed25519 license public key is required (--public-key-file or SOVEREIGN_LICENSE_PUBLIC_KEY).');
+  if (key === null) {
+    throw new CliUsageError('Ed25519 license public key is required (--public-key-file, SOVEREIGN_LICENSE_PUBLIC_KEY, or the embedded key).');
+  }
   return key;
 }
 

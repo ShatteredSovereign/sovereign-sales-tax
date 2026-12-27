@@ -5,11 +5,11 @@
 import { readRegularFileUtf8 } from '../store/atomic.ts';
 
 /**
- * Production public key embedded at release. Empty until the Infinite Systems
- * signing key is published to the desktop/CLI apps; tests and operators supply
- * the key through the environment or `--public-key-file`.
+ * Production Infinite Systems LLC Ed25519 public verification key (raw 32-byte
+ * base64url). Tests and operators may still override it with
+ * `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`.
  */
-export const EMBEDDED_LICENSE_PUBLIC_KEY = '';
+export const EMBEDDED_LICENSE_PUBLIC_KEY = '_iYZmfKxGXABBr_iJ0CnDiTjaQaJOW7SZn9J50yg6LQ';
 
 function nonEmpty(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;

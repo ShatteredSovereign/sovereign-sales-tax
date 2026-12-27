@@ -22,6 +22,9 @@ function daysAfterDue(dueDate: string, eventDate: string): number {
 
 function explicitDaysLate(daysLate: number | undefined): number {
   if (daysLate === undefined) return 0;
+  if (!Number.isInteger(daysLate) || daysLate < 0) {
+    fail('INVALID_INPUT', 'daysLate must be a non-negative integer.');
+  }
   return daysLate > 0 ? daysLate : 0;
 }
 
@@ -57,6 +60,9 @@ export function paymentIsTimely(input: DelinquencyInput): boolean {
 
 /** Number of 30-day penalty periods, capped at 5. */
 export function penaltyPeriods(daysLate: number): number {
+  if (!Number.isInteger(daysLate) || daysLate < 0) {
+    fail('INVALID_INPUT', 'daysLate must be a non-negative integer.');
+  }
   if (daysLate <= 0) return 0;
   const periods = Math.ceil(daysLate / PERIOD_DAYS);
   return periods > MAX_PERIODS ? MAX_PERIODS : periods;

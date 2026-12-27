@@ -11,9 +11,16 @@ function storeDir(flags: ReadonlyMap<string, string | true>): string {
   return optionalFlag(flags, 'dir') ?? defaultStoreDir(process.cwd());
 }
 
+function profileClientId(profile: { companyId?: string; clientId?: string } | null): string | undefined {
+  if (profile === null) return undefined;
+  if (profile.companyId !== undefined && profile.companyId.length > 0) return profile.companyId;
+  if (profile.clientId !== undefined && profile.clientId.length > 0) return profile.clientId;
+  return undefined;
+}
+
 function initIdentity(flags: ReadonlyMap<string, string | true>, dir: string): { clientId: string; clientName: string } {
   const profile = loadEntityProfileIfPresent(dir);
-  const clientId = optionalFlag(flags, 'client-id') ?? profile?.companyId;
+  const clientId = optionalFlag(flags, 'client-id') ?? profileClientId(profile);
   if (clientId === undefined || clientId.length === 0) throw new CliUsageError('Missing required flag --client-id.');
   const clientName = optionalFlag(flags, 'name') ?? profile?.legalName ?? clientId;
   return { clientId, clientName };

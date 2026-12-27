@@ -86,11 +86,12 @@ describe('entity-profile.json', () => {
     }
   });
 
-  it('rejects an unsupported schema and a missing companyId', () => {
+  it('rejects an unsupported schema and a missing legalName', () => {
     assert.throws(() => parseEntityProfile({ schemaVersion: 'nope', companyId: 'A' }));
     assert.throws(() => parseEntityProfile({ schemaVersion: 'sovereign.entity-profile.v1' }));
-    assert.throws(() => parseEntityProfile({ ...SAMPLE, accountingBasis: 'hybrid' }));
+    assert.equal(parseEntityProfile({ ...SAMPLE, accountingBasis: 'hybrid' }).accountingMethod, 'hybrid');
     assert.throws(() => parseEntityProfile({ ...SAMPLE, stateTaxIds: [] }));
+    assert.equal(parseEntityProfile({ schemaVersion: 'sovereign.entity-profile.v1', legalName: 'No Company' }).companyId, undefined);
   });
 
   it('preserves unknown fields, trims companyId, and rejects bad maps', () => {
@@ -110,16 +111,17 @@ describe('entity-profile.json', () => {
     assert.throws(() => parseEntityProfile({ ...SAMPLE, payrollAccountIds: { LA: 9 } }));
     const empty = emptyEntityProfile({ companyId: 'Z', legalName: 'Zed', state: 'tx' });
     assert.equal(empty.state, 'TX');
-    assert.equal(parseEntityProfile(empty).ein, '');
+    assert.equal(parseEntityProfile(empty).ein, undefined);
     assert.equal(loadEntityProfileIfPresent(join(tmpdir(), 'sst-missing-profile-dir')), null);
   });
 
   it('masks short EINs and detects mask placeholders', () => {
     assert.equal(maskEin(''), '');
-    assert.equal(maskEin('12'), '**');
-    assert.equal(maskEin('1234'), '****');
+    assert.equal(maskEin('12'), '**-***XXXX');
+    assert.equal(maskEin('1234'), '**-***1234');
     assert.equal(isMaskedEinPlaceholder(''), false);
     assert.equal(isMaskedEinPlaceholder('*****6789'), true);
+    assert.equal(isMaskedEinPlaceholder('**-***6789'), true);
     assert.equal(isMaskedEinPlaceholder('123456789'), false);
     const rows = registrationsFromProfile(parseEntityProfile({
       ...SAMPLE,

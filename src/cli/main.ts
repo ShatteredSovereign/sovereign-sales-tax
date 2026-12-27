@@ -31,7 +31,9 @@ function printCheckUpdate(result: CheckUpdateResult, json: boolean, io: CliIo): 
   }
   if (result.status === 'error') io.stderr(`Could not check for updates: ${result.error ?? 'unknown error'}`);
   else io.stdout(statusLine(result));
-  if (result.updateAvailable) io.stdout(formatChangelogDelta(delta, 'text').trimEnd());
+  if (result.updateAvailable || delta.releases.some((row) => row.version === 'unreleased')) {
+    io.stdout(formatChangelogDelta(delta, 'text').trimEnd());
+  }
 }
 
 async function cmdCheckUpdate(flags: ReadonlyMap<string, string | true>, io: CliIo): Promise<number> {
