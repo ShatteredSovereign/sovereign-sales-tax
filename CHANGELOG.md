@@ -15,7 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bug fixes
 
 - Restore historical Louisiana local rate lookups for dates before a parish's latest published schedule, including Orleans `2024-12-31` at the 4.45% state rate.
+- Keep sub-parish domicile local rates on historical dates instead of falling back to the parish default, including Calcasieu Ward 1 `1007` at 4.25% local on `2024-12-31`.
 - Treat `daysLate > 0` as late for vendor compensation even when filed and paid dates look timely.
+- Ignore an explicit `daysLate: 0` when `filedDate` is after `dueDate`, and derive lateness from the filing dates.
+- Fail closed on `entity-profile.json` missing required fields, invalid EIN formats, and explicit `null` values.
 
 ### Tax-law updates
 

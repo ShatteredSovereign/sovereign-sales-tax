@@ -6,7 +6,8 @@
  *
  * Published table dates are schedule metadata. Local versions keep a prior window from
  * 2018-07-01 so historical lookups (including 2024 4.45% state) resolve instead of failing.
- * District levy-start dates still fail closed before the levy:
+ * Sub-parish domiciles keep their own published local rate across those windows instead of
+ * inheriting the parish default. District levy-start dates still fail closed before the levy:
  * - 2815 Downtown Lafayette EDD: 2020-07-01 (1% EDD levy; LCG CAFR)
  * - 1702 / 1707 City of Baker: 2003-07-01 (Baker school 2% levy; city 2.5% from 2001-10-01)
  * - 3601 French Quarter EDD: 2021-10-01 (FQEDD Resolution R-2021-4)
@@ -113,7 +114,7 @@ function domicile(seed: {
   };
 }
 
-function parseExtra(raw: string, parishFrom: string, priorPpm: number): LouisianaDomicileRecord {
+function parseExtra(raw: string, parishFrom: string): LouisianaDomicileRecord {
   const parts = raw.split('~');
   const ppm = Number(parts[2]);
   if (!Number.isInteger(ppm)) fail('INVALID_INPUT', `Invalid Louisiana domicile rate: ${raw}`);
@@ -125,7 +126,7 @@ function parseExtra(raw: string, parishFrom: string, priorPpm: number): Louisian
     kind: kindOf(parts[3] ?? ''),
     from: parts[4] ?? parishFrom,
     levyStart,
-    priorPpm: levyStart ? ppm : priorPpm,
+    priorPpm: ppm,
   });
 }
 
@@ -133,10 +134,9 @@ function parseDomiciles(
   raw: string,
   fallback: LouisianaDomicileRecord,
   parishFrom: string,
-  priorPpm: number,
 ): LouisianaDomicileRecord[] {
   if (raw.length === 0) return [fallback];
-  const rows = raw.split(';').map((item) => parseExtra(item, parishFrom, priorPpm));
+  const rows = raw.split(';').map((item) => parseExtra(item, parishFrom));
   return rows.some((row) => row.domicileCode === fallback.domicileCode) ? rows : [fallback, ...rows];
 }
 
@@ -177,7 +177,7 @@ function parseParish(line: string): LouisianaParishRecord {
     effectiveTo: null,
     source: SRC,
     versions: localRateVersions(row.ppm, row.effectiveDate, false, priorPpm),
-    domiciles: parseDomiciles(field(row.parts, 7), fallback, row.effectiveDate, priorPpm),
+    domiciles: parseDomiciles(field(row.parts, 7), fallback, row.effectiveDate),
   };
 }
 

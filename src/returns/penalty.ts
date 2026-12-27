@@ -20,10 +20,20 @@ function daysAfterDue(dueDate: string, eventDate: string): number {
   return days > 0 ? days : 0;
 }
 
-function filingDaysLate(input: DelinquencyInput): number {
-  if (input.daysLate !== undefined) return input.daysLate > 0 ? input.daysLate : 0;
+function explicitDaysLate(daysLate: number | undefined): number {
+  if (daysLate === undefined) return 0;
+  return daysLate > 0 ? daysLate : 0;
+}
+
+function filingDaysFromDates(input: DelinquencyInput): number {
   if (input.dueDate === undefined || input.filedDate === undefined) return 0;
   return daysAfterDue(assertIsoDate(input.dueDate, 'dueDate'), assertIsoDate(input.filedDate, 'filedDate'));
+}
+
+function filingDaysLate(input: DelinquencyInput): number {
+  const fromDates = filingDaysFromDates(input);
+  const explicit = explicitDaysLate(input.daysLate);
+  return explicit > fromDates ? explicit : fromDates;
 }
 
 function paymentDaysLate(input: DelinquencyInput): number {
