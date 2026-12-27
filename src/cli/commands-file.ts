@@ -2,7 +2,6 @@
 import { exportGlRemittance } from '../bridge/index.ts';
 import { evaluateNexus } from '../nexus/index.ts';
 import { nexusSalesFromStore } from '../nexus/sales.ts';
-import { withDefaultDomicile } from '../rates/domicile.ts';
 import {
   periodBounds,
   prepareReturn,
@@ -10,10 +9,10 @@ import {
   worksheetToCsv,
   worksheetToMarkdown,
 } from '../returns/index.ts';
-import { canonicalizeSales, readPurchasesFile, readSalesFile } from '../store/intake.ts';
 import { exportClientArchive, loadClientStore, rolloverClientYear, saveClientStore } from '../store/index.ts';
 import type { FilingFrequency } from '../store/types.ts';
 import { storeDir } from './commands-core.ts';
+import { canonicalizeCliStoreSales, mergeCliIntake } from './merge-intake.ts';
 import {
   CliUsageError,
   emit,
@@ -29,26 +28,12 @@ function asFrequency(raw: string): FilingFrequency {
   throw new CliUsageError('--frequency must be monthly, quarterly, or annual.');
 }
 
-function mergeSales(dir: string, clientId: string, salesPath: string | undefined, purchasesPath: string | undefined): void {
-  if (!salesPath && !purchasesPath) return;
-  const store = loadClientStore(dir, clientId);
-  if (salesPath) store.sales = [...canonicalizeSales(store.sales), ...readSalesFile(salesPath)].map((row) => withDefaultDomicile(row));
-  if (purchasesPath) store.purchases = [...store.purchases, ...readPurchasesFile(purchasesPath)].map((row) => withDefaultDomicile(row));
-  saveClientStore(dir, store);
-}
-
-function canonicalizeStoreSales(dir: string, clientId: string): void {
-  const store = loadClientStore(dir, clientId);
-  store.sales = canonicalizeSales(store.sales).map((row) => withDefaultDomicile(row));
-  saveClientStore(dir, store);
-}
-
 /** sst nexus */
 export function cmdNexus(flags: ReadonlyMap<string, string | true>, io: CliIo): number {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
-  mergeSales(dir, clientId, optionalFlag(flags, 'sales'), undefined);
-  canonicalizeStoreSales(dir, clientId);
+  mergeCliIntake(dir, clientId, flags, false);
+  canonicalizeCliStoreSales(dir, clientId);
   const store = loadClientStore(dir, clientId);
   const windowRaw = optionalFlag(flags, 'window') ?? 'rolling-12';
   if (windowRaw !== 'rolling-12' && windowRaw !== 'calendar-year') {
@@ -103,8 +88,8 @@ function optionalDates(flags: ReadonlyMap<string, string | true>): {
 function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
-  mergeSales(dir, clientId, optionalFlag(flags, 'sales'), optionalFlag(flags, 'purchases'));
-  canonicalizeStoreSales(dir, clientId);
+  mergeCliIntake(dir, clientId, flags, true);
+  canonicalizeCliStoreSales(dir, clientId);
   const store = loadClientStore(dir, clientId);
   const frequency = asFrequency(optionalFlag(flags, 'frequency') ?? 'monthly');
   const year = parseIntFlag(optionalFlag(flags, 'year') ?? String(store.taxYear), '--year');

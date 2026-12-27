@@ -1,13 +1,15 @@
 /** Locate, load, and save entity-profile.json in a workspace or its parent. */
-import { lstatSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
 import { fail } from '../core/errors.ts';
 import { ensureSafeDir, readRegularFileUtf8, writeJsonAtomic } from '../store/atomic.ts';
+import { isCanonicalEntityProfileJson, peekJsonObject } from '../store/peek-json.ts';
 import { isRecord } from './safe.ts';
 import { parseEntityProfile } from './schema.ts';
 import { serializeEntityProfile } from './write.ts';
 import { ENTITY_PROFILE_FILE, MAX_ENTITY_PROFILE_BYTES, type EntityProfile } from './types.ts';
+
+const PROFILE_FILE = /^[A-Za-z0-9._-]{1,64}\.json$/;
 
 /** Candidate profile paths: workspace dir first, then parent dir. */
 export function entityProfileCandidates(dir: string): readonly string[] {
@@ -15,12 +17,25 @@ export function entityProfileCandidates(dir: string): readonly string[] {
   return [join(abs, ENTITY_PROFILE_FILE), join(dirname(abs), ENTITY_PROFILE_FILE)];
 }
 
-/** Returns the first existing entity-profile.json path, or null. */
+function canonicalProfileIn(dir: string): string | null {
+  if (!existsSync(dir)) return null;
+  const names = readdirSync(dir)
+    .filter((name) => PROFILE_FILE.test(name) && name !== ENTITY_PROFILE_FILE)
+    .sort();
+  for (const name of names) {
+    const path = join(dir, name);
+    if (isCanonicalEntityProfileJson(peekJsonObject(path, MAX_ENTITY_PROFILE_BYTES))) return path;
+  }
+  return null;
+}
+
+/** Returns the first existing canonical profile path, or null. */
 export function findEntityProfilePath(dir: string): string | null {
   for (const candidate of entityProfileCandidates(dir)) {
     if (existsSync(candidate)) return candidate;
   }
-  return null;
+  const abs = resolve(dir);
+  return canonicalProfileIn(abs) ?? canonicalProfileIn(dirname(abs));
 }
 
 function readProfileText(path: string): string {

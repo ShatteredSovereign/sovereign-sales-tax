@@ -4,6 +4,7 @@ import {
   CENTS_ALIASES,
   DATE_ALIASES,
   DOLLAR_ALIASES,
+  DOMICILE_ALIASES,
   EXEMPT_DOLLAR_ALIASES,
   fieldText,
   fieldValue,
@@ -18,6 +19,7 @@ import {
   TX_ALIASES,
   type IntakeRow,
 } from './columns.ts';
+import type { IntakeDefaults } from './intake-defaults.ts';
 import { centsAmount, dollarsToCents, transactionCountOf } from './money-intake.ts';
 import type { PurchaseRecord, SaleRecord } from './types.ts';
 
@@ -30,19 +32,42 @@ function looksLikeState(value: string): boolean {
   return /^[A-Za-z]{2}$/.test(value.trim());
 }
 
-function parishOf(row: IntakeRow): string {
+function namedParish(row: IntakeRow): string {
   const parish = fieldText(row, PARISH_ALIASES);
   if (parish !== '') return parish;
   const juris = fieldText(row, JURISDICTION_ALIASES);
   return juris !== '' && !looksLikeState(juris) ? juris : '';
 }
 
-function stateOf(row: IntakeRow, label: string): string {
+function domicileOf(row: IntakeRow, defaults?: IntakeDefaults): string {
+  const direct = fieldText(row, DOMICILE_ALIASES);
+  if (direct !== '') return direct;
+  return defaults?.domicile?.trim() ?? '';
+}
+
+function parishOf(row: IntakeRow, defaults?: IntakeDefaults): string {
+  const named = namedParish(row);
+  if (named !== '') return named;
+  const fallback = defaults?.parish?.trim() ?? '';
+  if (fallback !== '') return fallback;
+  const domicile = domicileOf(row, defaults);
+  return domicile !== '' && !/^\d{4}$/.test(domicile) ? domicile : '';
+}
+
+function stateFromRow(row: IntakeRow): string {
   const direct = fieldText(row, STATE_ALIASES);
-  if (direct !== '') return requireStateCode(direct, label);
+  if (direct !== '') return direct;
   const juris = fieldText(row, JURISDICTION_ALIASES);
-  if (looksLikeState(juris)) return requireStateCode(juris, label);
-  if (parishOf(row) !== '') return 'LA';
+  return looksLikeState(juris) ? juris : '';
+}
+
+function stateOf(row: IntakeRow, label: string, defaults?: IntakeDefaults): string {
+  const direct = stateFromRow(row);
+  if (direct !== '') return requireStateCode(direct, label);
+  if (namedParish(row) !== '') return 'LA';
+  const fallback = defaults?.state?.trim() ?? '';
+  if (fallback !== '') return requireStateCode(fallback, label);
+  if (parishOf(row, defaults) !== '') return 'LA';
   fail('INVALID_INPUT', `${label} is required. Expected columns: ${SALE_EXPECTED}.`);
 }
 
@@ -78,6 +103,10 @@ function withParish(parish: string): { parish?: string } {
   return parish === '' ? {} : { parish };
 }
 
+function withDomicile(code: string): { domicileCode?: string } {
+  return code === '' ? {} : { domicileCode: code };
+}
+
 function attachSaleExtras(sale: SaleRecord, row: IntakeRow): SaleRecord {
   const tx = fieldValue(row, TX_ALIASES);
   const taxCollected = optionalTaxCents(row);
@@ -97,13 +126,14 @@ function requireLaParish(sale: SaleRecord): void {
 }
 
 /** Maps one buyer sales row onto a canonical SaleRecord. */
-export function saleFromIntake(row: IntakeRow, index: number): SaleRecord {
+export function saleFromIntake(row: IntakeRow, index: number, defaults?: IntakeDefaults): SaleRecord {
   const sale: SaleRecord = {
     saleId: saleIdOf(row, index),
     date: requireDate(row, 'Sale'),
-    destinationState: stateOf(row, 'Sale state'),
+    destinationState: stateOf(row, 'Sale state', defaults),
     amountCents: amountCentsOf(row, 'Sale'),
-    ...withParish(parishOf(row)),
+    ...withParish(parishOf(row, defaults)),
+    ...withDomicile(domicileOf(row, defaults)),
   };
   requireLaParish(sale);
   return attachSaleExtras(sale, row);
@@ -118,14 +148,15 @@ function taxPaidOf(row: IntakeRow): number {
 }
 
 /** Maps one buyer purchase row onto a canonical PurchaseRecord. */
-export function purchaseFromIntake(row: IntakeRow, index: number): PurchaseRecord {
+export function purchaseFromIntake(row: IntakeRow, index: number, defaults?: IntakeDefaults): PurchaseRecord {
   const id = fieldText(row, PURCHASE_ID_ALIASES);
   return {
     purchaseId: id === '' ? `PURCHASE-${String(index + 1)}` : id,
     date: requireDate(row, 'Purchase'),
-    destinationState: stateOf(row, 'Purchase state'),
+    destinationState: stateOf(row, 'Purchase state', defaults),
     amountCents: amountCentsOf(row, 'Purchase'),
     taxPaidCents: taxPaidOf(row),
-    ...withParish(parishOf(row)),
+    ...withParish(parishOf(row, defaults)),
+    ...withDomicile(domicileOf(row, defaults)),
   };
 }

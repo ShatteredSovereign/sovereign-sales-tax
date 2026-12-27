@@ -17,6 +17,7 @@
       "src/cli/whats-new.ts",
       "src/cli/commands-core.ts",
       "src/cli/commands-file.ts",
+      "src/cli/merge-intake.ts",
       "src/cli/feedback.ts",
       "src/cli/registry.ts",
       "src/cli/ui.ts",

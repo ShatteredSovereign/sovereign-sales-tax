@@ -9,6 +9,7 @@ export interface IntakeRow {
 /** Canonical sale/purchase field names accepted from buyer files. */
 export const STATE_ALIASES = ['destinationState', 'state', 'state_code', 'stateCode'] as const;
 export const PARISH_ALIASES = ['parish', 'county', 'parish_name', 'parishName'] as const;
+export const DOMICILE_ALIASES = ['domicile', 'domicileCode', 'domicile_code', 'domicile_name', 'domicileName'] as const;
 export const JURISDICTION_ALIASES = ['jurisdiction'] as const;
 export const DATE_ALIASES = ['date', 'sale_date', 'saleDate', 'invoice_date', 'invoiceDate', 'transaction_date', 'transactionDate'] as const;
 export const CENTS_ALIASES = ['amountCents', 'amount_cents'] as const;

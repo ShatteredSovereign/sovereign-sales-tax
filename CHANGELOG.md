@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug fixes
 
+- Discover `sst ui` sales-tax client files by `schemaVersion: 1` instead of the first `.json` name, skip canonical `sovereign.entity-profile.v1` documents such as `bayou-entity-profile.json`, and load those prefixed profiles to seed company display.
+- Mask EIN/TIN values on `GET /api/profile` so loopback responses never include a full raw taxpayer identifier.
+- Honor optional sales CSV `domicile`, `state`, and `parish` columns in `sst nexus` and `sst return-prep`, falling back to `--state` / `--parish` / `--domicile` or client-profile defaults when those columns are omitted.
 - Stop `sst nexus` and `GET /api/nexus` from throwing `toUpperCase` on missing destination-state fields. Empty stores return structured SAFE nexus JSON, and sales CSV/JSON accepts `state`, `state_code`, `parish`, `jurisdiction`, `taxable_sales`, `gross_sales`, `amount`, and `transactions` aliases.
 - Fail `sst return-prep` closed on unrecognized CSV headers or zero valid rows instead of silently preparing a `$0.00` worksheet. Standard aliases (`state`/`state_code`, `parish`/`county`, `gross_sales`/`taxable_sales`/`exempt_sales`/`tax_collected`) now map onto canonical integer-cent records.
 - Render every `sst ui` tab independently so a Company & Nexus error cannot leave Exemption Certificates, Return Prep & GL, Rate Lookup, or License & Updates blank. Rate Lookup accepts Calcasieu Parish and Lake Charles, and License & Updates shows the embedded production Ed25519 public key.
