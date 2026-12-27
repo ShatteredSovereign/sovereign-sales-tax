@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug fixes
 
+- Mask `taxIds.ein` on `GET /api/profile`, populate `einMasked` from that nested EIN, and strip raw `ein`/`ssn`/`tin` values from the browser JSON.
+- Render structured `sovereign.entity-profile.v1` address objects as a single street/city/state line in Company & Nexus instead of raw JSON.
+- Display nexus sales, return net-due totals, and GL debit/credit amounts as dollars (`$30,500.00`) while keeping integer cents in API storage.
 - Discover `sst ui` sales-tax client files by `schemaVersion: 1` instead of the first `.json` name, skip canonical `sovereign.entity-profile.v1` documents such as `bayou-entity-profile.json`, and load those prefixed profiles to seed company display.
 - Mask EIN/TIN values on `GET /api/profile` so loopback responses never include a full raw taxpayer identifier.
 - Honor optional sales CSV `domicile`, `state`, and `parish` columns in `sst nexus` and `sst return-prep`, falling back to `--state` / `--parish` / `--domicile` or client-profile defaults when those columns are omitted.

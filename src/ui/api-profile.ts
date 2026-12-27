@@ -1,7 +1,9 @@
 /** Company profile load/save handlers for sst ui. */
+import { formatProfileAddress } from '../profile/address-format.ts';
 import { isMaskedAccountPlaceholder, isMaskedEinPlaceholder } from '../profile/mask.ts';
 import { loadEntityProfileIfPresent, loadRawEntityProfileIfPresent, saveEntityProfile } from '../profile/io.ts';
 import { maskProfileForUi, maskRegistrations, applyProfileToStore } from '../profile/prefill.ts';
+import { isRecord } from '../profile/safe.ts';
 import { emptyEntityProfile, parseEntityProfile } from '../profile/schema.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
@@ -61,10 +63,34 @@ export function readProfilePayload(dir: string): unknown {
   };
 }
 
+function rawString(raw: Record<string, unknown> | null, key: string): string | undefined {
+  if (raw === null) return undefined;
+  const value = raw[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function rawTaxIdsEin(raw: Record<string, unknown> | null): string | undefined {
+  if (raw === null || !isRecord(raw['taxIds'])) return undefined;
+  const ein = raw['taxIds']['ein'];
+  return typeof ein === 'string' ? ein : undefined;
+}
+
 function diskEin(raw: Record<string, unknown> | null, fallback: string): string {
-  if (raw !== null && typeof raw['ein'] === 'string') return raw['ein'];
-  if (raw !== null && typeof raw['tin'] === 'string') return raw['tin'];
-  return fallback;
+  return rawString(raw, 'ein') ?? rawString(raw, 'tin') ?? rawTaxIdsEin(raw) ?? fallback;
+}
+
+function keepStructuredAddress(raw: Record<string, unknown> | null, posted: unknown): unknown {
+  if (raw === null) return posted;
+  const original = raw['address'];
+  if (!isRecord(original)) return posted ?? original;
+  if (typeof posted === 'string' && posted === formatProfileAddress(original)) return original;
+  return posted ?? original;
+}
+
+function syncTaxIdsEin(merged: Record<string, unknown>, ein: string): void {
+  const taxIds = merged['taxIds'];
+  if (!isRecord(taxIds) || typeof taxIds['ein'] !== 'string' || ein.trim().length === 0) return;
+  merged['taxIds'] = { ...taxIds, ein };
 }
 
 function sameEntityType(left: string, right: string): boolean {
@@ -103,16 +129,19 @@ function nextProfile(dir: string, body: UiRequestBody) {
     ?? emptyEntityProfile({ companyId: asString(body['companyId'], 'COMPANY'), legalName: asString(body['legalName'], '') });
   const raw = loadRawEntityProfileIfPresent(dir);
   const base = raw ?? { ...current };
+  const ein = mergeEin(asString(body['ein'], ''), diskEin(raw, current.ein ?? ''));
   const merged: Record<string, unknown> = {
     ...base,
     ...body,
     schemaVersion: 'sovereign.entity-profile.v1',
-    ein: mergeEin(asString(body['ein'], ''), diskEin(raw, current.ein ?? '')),
+    ein,
     entityType: keepDiskEntityType(raw, body['entityType'] ?? base['entityType']),
+    address: keepStructuredAddress(raw, body['address'] ?? base['address']),
     stateTaxIds: mergeIdMap(body['stateTaxIds'], rawIdMap(base['stateTaxIds'], current.stateTaxIds)),
     payrollAccountIds: mergeIdMap(body['payrollAccountIds'], rawIdMap(base['payrollAccountIds'], current.payrollAccountIds)),
   };
   applyAccountingEdit(merged, raw, body);
+  syncTaxIdsEin(merged, ein);
   return parseEntityProfile(merged);
 }
 

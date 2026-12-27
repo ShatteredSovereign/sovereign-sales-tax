@@ -1,6 +1,32 @@
 /** Browser scripts for returns and rate lookup. Served at /app.js. */
 const RETURNS_PANEL_TITLE = 'Return Prep & GL Remittance';
 
+/** Browser helpers that format addresses and integer cents for display. */
+export function clientFormatScript(): string {
+  return `
+function formatAddress(address) {
+  if (typeof address === 'string') return address;
+  if (!address || typeof address !== 'object' || Array.isArray(address)) return '';
+  const text = (value) => (typeof value === 'string' && value.trim() ? value.trim() : '');
+  const line1 = text(address.line1) || text(address.street);
+  const region = [text(address.state), text(address.postalCode) || text(address.zip)].filter(Boolean).join(' ');
+  const locality = [text(address.city), region].filter(Boolean).join(', ');
+  const country = text(address.country);
+  const parts = [line1, text(address.line2), locality];
+  if (country && country.toUpperCase() !== 'US') parts.push(country);
+  return parts.filter(Boolean).join(', ');
+}
+function formatUsd(cents) {
+  const n = Number(cents);
+  const safe = Number.isFinite(n) ? Math.trunc(n) : 0;
+  const sign = safe < 0 ? '-' : '';
+  const abs = Math.abs(safe);
+  const grouped = String(Math.floor(abs / 100)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
+  return sign + '$' + grouped + '.' + String(abs % 100).padStart(2, '0');
+}
+`;
+}
+
 /** Browser script for LA parish and 50-state rate lookup. */
 export function clientRatesScript(): string {
   return `
@@ -94,10 +120,10 @@ let lastPurchasesText = '';
 function paintReturnResult(out, result) {
   out.replaceChildren();
   const ws = result.r1029 || {};
-  out.appendChild(el('p', {}, 'Form ' + (ws.form || '') + ' net due cents ' + String(ws.netDueCents || 0)));
-  if (result.parishEfile) out.appendChild(el('p', {}, 'Parish E-File local net due cents ' + String(result.parishEfile.localNetDueCents || 0)));
+  out.appendChild(el('p', {}, 'Form ' + (ws.form || '') + ' net due ' + formatUsd(ws.netDueCents || 0)));
+  if (result.parishEfile) out.appendChild(el('p', {}, 'Parish E-File local net due ' + formatUsd(result.parishEfile.localNetDueCents || 0)));
   const lines = (result.gl && result.gl.lines) || [];
-  out.appendChild(table(['Account', 'Debit', 'Credit', 'Memo'], lines.map((ln) => [ln.account, ln.debitCents, ln.creditCents, ln.memo])));
+  out.appendChild(table(['Account', 'Debit', 'Credit', 'Memo'], lines.map((ln) => [ln.account, formatUsd(ln.debitCents), formatUsd(ln.creditCents), ln.memo])));
   const balanced = result.gl && result.gl.totalDebitCents === result.gl.totalCreditCents;
   out.appendChild(el('p', { class: balanced ? 'ok' : 'danger' }, balanced ? 'GL journal balanced (1000/2150/2155/2160/4190/4900).' : 'GL journal out of balance.'));
   const jsonBtn = el('button', { type: 'button' }, 'Download JSON');
