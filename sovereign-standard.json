@@ -18,7 +18,11 @@
       "src/cli/commands-core.ts",
       "src/cli/commands-file.ts",
       "src/cli/feedback.ts",
-      "src/cli/registry.ts"
+      "src/cli/registry.ts",
+      "src/cli/ui.ts"
     ]
+  },
+  "security": {
+    "allowChildProcess": ["src/ui/open-browser.ts"]
   }
 }

@@ -23,3 +23,32 @@ export function selectRateVersion(versions: readonly RateVersion[], date: string
 export function openVersion(ratePpm: number, effectiveFrom: string, effectiveTo: string | null = null): RateVersion {
   return { ratePpm, effectiveFrom, effectiveTo };
 }
+
+/** Historical local-rate window aligned with Louisiana state versions. */
+export const LOCAL_RATE_BASELINE = '2018-07-01';
+
+function previousIsoDate(iso: string): string {
+  const utc = Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) - 86_400_000;
+  const dt = new Date(utc);
+  const month = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dt.getUTCDate()).padStart(2, '0');
+  return `${String(dt.getUTCFullYear())}-${month}-${day}`;
+}
+
+/**
+ * Builds local versions for a published schedule date.
+ * Levy-start dates stay fail-closed before the levy. Schedule dates keep a prior window.
+ */
+export function localRateVersions(
+  ppm: number,
+  scheduleFrom: string,
+  levyStart: boolean,
+  priorPpm: number = ppm,
+): readonly RateVersion[] {
+  if (levyStart || scheduleFrom <= LOCAL_RATE_BASELINE) return [openVersion(ppm, scheduleFrom)];
+  if (priorPpm === ppm) return [openVersion(ppm, LOCAL_RATE_BASELINE)];
+  return [
+    { ratePpm: priorPpm, effectiveFrom: LOCAL_RATE_BASELINE, effectiveTo: previousIsoDate(scheduleFrom) },
+    openVersion(ppm, scheduleFrom),
+  ];
+}

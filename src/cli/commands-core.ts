@@ -2,22 +2,39 @@
 import { computeLineTaxCents } from '../rates/compute.ts';
 import { resolveRate } from '../rates/lookup.ts';
 import { formatCents } from '../core/money.ts';
-import { defaultStoreDir, initClientStore } from '../store/vault.ts';
-import { emit, optionalFlag, parseIntFlag, requireFlag, type CliIo } from './parse.ts';
+import { loadEntityProfileIfPresent } from '../profile/io.ts';
+import { applyProfileToStore } from '../profile/prefill.ts';
+import { defaultStoreDir, initClientStore, saveClientStore } from '../store/vault.ts';
+import { CliUsageError, emit, optionalFlag, parseIntFlag, requireFlag, type CliIo } from './parse.ts';
 
 function storeDir(flags: ReadonlyMap<string, string | true>): string {
   return optionalFlag(flags, 'dir') ?? defaultStoreDir(process.cwd());
 }
 
+function initIdentity(flags: ReadonlyMap<string, string | true>, dir: string): { clientId: string; clientName: string } {
+  const profile = loadEntityProfileIfPresent(dir);
+  const clientId = optionalFlag(flags, 'client-id') ?? profile?.companyId;
+  if (clientId === undefined || clientId.length === 0) throw new CliUsageError('Missing required flag --client-id.');
+  const clientName = optionalFlag(flags, 'name') ?? profile?.legalName ?? clientId;
+  return { clientId, clientName };
+}
+
 /** sst init */
 export function cmdInit(flags: ReadonlyMap<string, string | true>, io: CliIo): number {
   const engagementId = optionalFlag(flags, 'engagement-id');
-  const store = initClientStore(storeDir(flags), {
-    clientId: requireFlag(flags, 'client-id'),
-    clientName: optionalFlag(flags, 'name') ?? requireFlag(flags, 'client-id'),
+  const dir = storeDir(flags);
+  const identity = initIdentity(flags, dir);
+  const store = initClientStore(dir, {
+    clientId: identity.clientId,
+    clientName: identity.clientName,
     taxYear: parseIntFlag(requireFlag(flags, 'year'), '--year'),
     ...(engagementId === undefined ? {} : { engagementId }),
   });
+  const profile = loadEntityProfileIfPresent(dir);
+  if (profile !== null) {
+    applyProfileToStore(store, profile);
+    saveClientStore(dir, store);
+  }
   emit(io, flags.get('json') === true, { initialized: true, clientId: store.clientId, taxYear: store.taxYear }, `Initialized ${store.clientId} for ${String(store.taxYear)}.`);
   return 0;
 }

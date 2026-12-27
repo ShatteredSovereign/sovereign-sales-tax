@@ -139,7 +139,7 @@ describe('Spec G S1 rate, credit memo, taxability, and sunset goldens', () => {
     assert.equal(tax.localTaxCents, 8_500);
     assert.equal(tax.totalTaxCents, 18_000);
     assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2025-01-01' }).stateRatePpm, 50_000);
-    assert.throws(() => resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }));
+    assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }).stateRatePpm, 44_500);
   });
 });
 

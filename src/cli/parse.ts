@@ -16,7 +16,7 @@ export class CliUsageError extends Error {
   }
 }
 
-const BOOLEAN_FLAGS = new Set(['help', 'version', 'json', 'late', 'all', 'peek']);
+const BOOLEAN_FLAGS = new Set(['help', 'version', 'json', 'late', 'all', 'peek', 'open']);
 
 const KNOWN = new Set([
   'help', 'version', 'json', 'dir', 'client-id', 'engagement-id', 'name', 'year',
@@ -24,7 +24,7 @@ const KNOWN = new Set([
   'customer', 'number', 'reason', 'issued', 'expires', 'certificate-id',
   'period', 'frequency', 'timely', 'late', 'due-date', 'filed-date', 'paid-date',
   'days-late', 'out', 'from-year', 'to-year', 'sales', 'purchases', 'exported-at',
-  'all', 'peek', 'type', 'title', 'summary',
+  'all', 'peek', 'type', 'title', 'summary', 'host', 'port', 'open',
 ]);
 
 /** Injected stdout/stderr writers for the CLI. */

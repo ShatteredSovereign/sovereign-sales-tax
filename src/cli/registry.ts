@@ -12,6 +12,7 @@ import {
 } from './commands-file.ts';
 import { cmdFeedback } from './feedback.ts';
 import type { CliIo } from './parse.ts';
+import { cmdUi } from './ui.ts';
 import { cmdWhatsNew } from './whats-new.ts';
 
 /** Handler for one CLI command. */
@@ -31,6 +32,7 @@ export function commandHandler(command: string, checkUpdate: CommandHandler): Co
     ['export-client-archive', cmdExportArchive],
     ['check-update', checkUpdate],
     ['whats-new', cmdWhatsNew],
+    ['ui', cmdUi],
     ['feedback', cmdFeedback],
   ]);
   return commands.get(command);

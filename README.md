@@ -47,9 +47,12 @@ sst rollover --dir ./sales-tax --client-id ACME --from-year 2026 --to-year 2027
 sst export-client-archive --dir ./sales-tax --client-id ACME --out acme-2026.json
 sst check-update --json
 sst whats-new
+sst ui --dir ./sales-tax --host 127.0.0.1 --port 4176 --open
 ```
 
 Unknown flags and unknown commands exit 2 with a stderr error.
+
+`sst ui` serves a local HTML workspace on loopback only (`127.0.0.1` / `localhost`). It loads `entity-profile.json` (`sovereign.entity-profile.v1`) from the workspace or parent directory and pre-fills legal name, home state, masked EIN, and state/parish tax IDs. The same file prefills `sst init` so company identity is typed once.
 
 `check-update` is the only command that contacts the network, and only when you run it. It makes one read-only HTTPS request to the npm registry, prints the local `CHANGELOG.md` delta, and installs nothing. `whats-new` reads local files only and refuses vault paths.
 
