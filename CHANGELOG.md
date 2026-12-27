@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- Align the shared `entity-profile.json` reader/writer to canonical `sovereign.entity-profile.v1`: optional `companyId`/`clientId`, `schema`/`entityName`/`dba`/`accountingBasis`/`fiscalYearStart` read aliases, `entityType` alias normalization, object or string `address`, and additive unknown-field preservation.
+- Embed the Infinite Systems LLC Ed25519 license verification public key so `sst license` and `sst ui` work with zero extra configuration. `--public-key-file` and `SOVEREIGN_LICENSE_PUBLIC_KEY` still override the embedded key.
 - Add offline Ed25519 license verification (`SOV1` keys) with Sales Tax SKU and Business-and-above bundle gating, 2-Year Early Adopter Update Guarantee, and perpetual fallback. `sst license status` / `sst license activate <key>` and the local `sst ui` License & Updates panel report PII-free status with zero phone-home.
 - Add shared `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with unknown-field preservation. `sst init` and `sst ui` prefill legal name, state, EIN, and state/parish tax IDs from an existing profile.
 - Add loopback-only `sst ui [--host 127.0.0.1] [--port 4176] [--dir] [--open]` local web UI for company/nexus setup, exemption certificates, return prep with balanced GL journals, and local What's New / check-update notes.
@@ -20,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Treat `daysLate > 0` as late for vendor compensation even when filed and paid dates look timely.
 - Ignore an explicit `daysLate: 0` when `filedDate` is after `dueDate`, and derive lateness from the filing dates.
 - Fail closed on `entity-profile.json` missing required fields, invalid EIN formats, and explicit `null` values.
+- Mask state tax and payroll account numbers as `****XXXX` on `/api/profile`, `/api/nexus`, CLI JSON, the local UI, and client-binder archives. EIN/TIN values display as `**-***XXXX`.
+- Include `[Unreleased]` changelog notes in `whats-new` and `check-update` so pre-tag changes display cleanly.
+- Reject non-integer `daysLate` values such as `0.5` with a fail-closed validation error.
 
 ### Tax-law updates
 

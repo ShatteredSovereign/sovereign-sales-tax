@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -297,7 +297,25 @@ describe('sst ui loopback server', () => {
         assert.equal(saved.status, 200);
         const after = await saved.json() as { profile: { ein: string; stateTaxIds: { LA: string } } };
         assert.equal(after.profile.ein.includes('12345'), false);
-        assert.equal(after.profile.stateTaxIds.LA, 'ACCT2');
+        assert.equal(after.profile.stateTaxIds.LA, '****CCT2');
+        const disk = JSON.parse(readFileSync(join(parent, 'entity-profile.json'), 'utf8')) as {
+          entityType: string; ein: string; tin?: string; accountingBasis: string;
+        };
+        assert.equal(disk.entityType, 'llc');
+        assert.equal(disk.ein, '123456789');
+        assert.equal(disk.tin, undefined);
+        assert.equal(disk.accountingBasis, 'cash');
+        const aliasSave = await fetch(new URL('/api/profile', url), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, origin: new URL(url).origin },
+          body: JSON.stringify({
+            companyId: 'NEST', legalName: 'Nested LLC', entityType: 'smllc', ein: '**-***6789',
+            state: 'LA', accountingBasis: 'cash',
+          }),
+        });
+        assert.equal(aliasSave.status, 200);
+        const aliasDisk = JSON.parse(readFileSync(join(parent, 'entity-profile.json'), 'utf8')) as { entityType: string };
+        assert.equal(aliasDisk.entityType, 'llc');
         const certs = await (await get(url, '/api/certs')).json() as { certificates: unknown[] };
         assert.equal(Array.isArray(certs.certificates), true);
         const missing = await get(url, '/nope');

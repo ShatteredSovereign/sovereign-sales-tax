@@ -1,7 +1,7 @@
 /** Prefill sales-tax workspace fields from a shared entity profile. */
 import type { ClientRegistration, ClientStore } from '../store/types.ts';
-import { maskEin } from './mask.ts';
-import type { EntityProfile, MaskedEntityProfile } from './types.ts';
+import { maskAccountNumber, maskEin, maskIdMap } from './mask.ts';
+import type { EntityProfile, EntityProfileStateRegistration, MaskedEntityProfile } from './types.ts';
 
 function parishFromKey(key: string): string | undefined {
   const trimmed = key.trim();
@@ -17,9 +17,8 @@ function stateFromKey(key: string): string {
   return (head ?? trimmed).trim().toUpperCase();
 }
 
-/** Converts stateTaxIds into client registrations. */
-export function registrationsFromProfile(profile: EntityProfile): ClientRegistration[] {
-  return Object.entries(profile.stateTaxIds).map(([key, accountNumber]) => {
+function rowsFromMap(map: Record<string, string>): ClientRegistration[] {
+  return Object.entries(map).map(([key, accountNumber]) => {
     const parish = parishFromKey(key);
     return parish === undefined
       ? { state: stateFromKey(key), accountNumber }
@@ -27,11 +26,24 @@ export function registrationsFromProfile(profile: EntityProfile): ClientRegistra
   });
 }
 
+function rowsFromRegs(rows: readonly EntityProfileStateRegistration[] | undefined): ClientRegistration[] {
+  if (rows === undefined) return [];
+  return rows
+    .filter((row) => row.accountType !== 'payroll')
+    .map((row) => ({ state: row.state, accountNumber: row.accountNumber }));
+}
+
+/** Converts stateTaxIds and stateRegistrations into client registrations. */
+export function registrationsFromProfile(profile: EntityProfile): ClientRegistration[] {
+  const fromMap = rowsFromMap(profile.stateTaxIds);
+  return fromMap.length > 0 ? fromMap : rowsFromRegs(profile.stateRegistrations);
+}
+
 /** Applies profile legal name, state, and tax IDs onto a client store. */
 export function applyProfileToStore(store: ClientStore, profile: EntityProfile): ClientStore {
   if (profile.legalName.trim().length > 0) store.clientName = profile.legalName;
   store['entityState'] = profile.state;
-  store['einMasked'] = maskEin(profile.ein);
+  store['einMasked'] = maskEin(profile.ein ?? '');
   store.registrations = mergeRegistrations(store.registrations, registrationsFromProfile(profile));
   return store;
 }
@@ -46,12 +58,31 @@ function mergeRegistrations(
   return [...map.values()];
 }
 
-/** Returns a UI-safe profile with a masked EIN. */
+function maskRegs(rows: EntityProfile['stateRegistrations']): EntityProfile['stateRegistrations'] {
+  if (rows === undefined) return undefined;
+  return rows.map((row) => ({ ...row, accountNumber: maskAccountNumber(row.accountNumber) }));
+}
+
+/** Returns a UI-safe profile with masked EIN/TIN and account numbers. */
 export function maskProfileForUi(profile: EntityProfile): MaskedEntityProfile {
-  return {
+  const ein = profile.ein ?? '';
+  const masked: MaskedEntityProfile = {
     ...profile,
-    ein: maskEin(profile.ein),
-    einMasked: maskEin(profile.ein),
-    einPresent: profile.ein.trim().length > 0,
+    ein: maskEin(ein),
+    einMasked: maskEin(ein),
+    einPresent: ein.trim().length > 0,
+    stateTaxIds: maskIdMap(profile.stateTaxIds),
+    payrollAccountIds: maskIdMap(profile.payrollAccountIds),
   };
+  if (profile.tin !== undefined) masked.tin = maskEin(profile.tin);
+  const regs = maskRegs(profile.stateRegistrations);
+  if (regs !== undefined) masked.stateRegistrations = regs;
+  return masked;
+}
+
+/** Masks registration account numbers on a client-store view. */
+export function maskRegistrations(rows: readonly ClientRegistration[]): ClientRegistration[] {
+  return rows.map((row) => (
+    row.accountNumber === undefined ? row : { ...row, accountNumber: maskAccountNumber(row.accountNumber) }
+  ));
 }

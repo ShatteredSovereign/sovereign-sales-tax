@@ -11,7 +11,7 @@
 7. **`src/bridge/`**: Balanced `sovereign.accounting.aje.v1` remittance journals.
 8. **`src/cli/`**: Fail-closed `sst` command line.
 9. **`src/changelog/`**: Local Keep a Changelog delta aggregation and dismissible What's New state. Zero phone-home; vault paths are refused.
-10. **`src/profile/`**: Shared `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with unknown-field preservation.
+10. **`src/profile/`**: Canonical `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with alias normalization, fail-closed validation, and unknown-field preservation.
 11. **`src/ui/`**: Loopback-only `sst ui` local web server, CSRF/Origin checks, and zero-CDN HTML/JS.
 12. **`src/support/`**: Offline Ed25519 license verification, Sales Tax SKU/scale gating, and the local activation store. Zero phone-home.
 
@@ -26,6 +26,7 @@
 - Filed returns are immutable across YoY rollover.
 - Library modules do not call `process.exit()`.
 - `sst ui` binds loopback only and never exits on stdin EOF.
-- `entity-profile.json` is additive-only; unknown fields survive read/write.
+- `entity-profile.json` is additive-only; unknown fields survive read/write. `companyId` and `clientId` are both optional.
+- Display surfaces mask EIN/TIN as `**-***XXXX` and state/payroll account numbers as `****XXXX`.
 - License verification is offline Ed25519. Status output never includes the raw key or account email.
 - Sales Tax accepts standalone `sovereign-sales-tax` keys and Business / Solo CPA / Multi-Partner Firm bundle keys. Personal/core keys are refused.

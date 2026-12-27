@@ -15,5 +15,5 @@ export type {
 } from './licensing.ts';
 export { activateLicenseKey, getActiveLicenseStatus, PERPETUAL_FALLBACK_NOTICE } from './license-store.ts';
 export type { ActiveLicenseStatus } from './license-store.ts';
-export { resolveLicensePublicKey } from './license-public-key.ts';
+export { EMBEDDED_LICENSE_PUBLIC_KEY, resolveLicensePublicKey } from './license-public-key.ts';
 export { salesTaxGateFailure, skuCoversSalesTax, updateWindowThrough } from './product-entitlement.ts';

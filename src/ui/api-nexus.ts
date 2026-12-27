@@ -2,10 +2,15 @@
 import { evaluateNexus } from '../nexus/evaluate.ts';
 import { listLouisianaParishes, listStateRates } from '../rates/lookup.ts';
 import { loadEntityProfileIfPresent } from '../profile/io.ts';
+import { maskAccountNumber } from '../profile/mask.ts';
 import { ensureUiStore } from './workspace.ts';
 
 function parishTaxId(ids: Record<string, string>, slug: string): string {
   return ids[`LA:${slug}`] ?? ids[`LA-${slug}`] ?? ids[slug] ?? '';
+}
+
+function maskedTaxId(raw: string): string {
+  return raw.trim().length === 0 ? '' : maskAccountNumber(raw);
 }
 
 /** Builds the nexus tracker view model. */
@@ -24,14 +29,14 @@ export function nexusPayload(dir: string, asOf: string): unknown {
   const states = listStateRates().map((row) => ({
     state: row.state,
     name: row.name,
-    taxId: profile.stateTaxIds[row.state] ?? '',
+    taxId: maskedTaxId(profile.stateTaxIds[row.state] ?? ''),
     status: byState.get(row.state)?.status ?? 'SAFE',
     salesCents: byState.get(row.state)?.salesCents ?? 0,
   }));
   const parishes = listLouisianaParishes().map((row) => ({
     slug: row.slug,
     name: row.name,
-    taxId: parishTaxId(profile.stateTaxIds, row.slug),
+    taxId: maskedTaxId(parishTaxId(profile.stateTaxIds, row.slug)),
   }));
   return { asOf, homeState: profile.state, states, parishes };
 }

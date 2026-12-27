@@ -17,7 +17,7 @@ function emptyDelta(fromVersion: string, toVersion: string): ChangelogDelta {
 }
 
 function inDelta(release: ChangelogRelease, fromNorm: string, toNorm: string): boolean {
-  if (release.version === 'unreleased') return false;
+  if (release.version === 'unreleased') return compareSemver(toNorm, fromNorm) >= 0;
   const version = normalizeVersion(release.version);
   if (version === null) return false;
   return compareSemver(version, fromNorm) > 0 && compareSemver(version, toNorm) <= 0;
@@ -31,7 +31,7 @@ function flatten(releases: readonly ChangelogRelease[], group: keyof Pick<Change
 
 /**
  * Aggregate every release strictly greater than fromVersion and less than or equal to toVersion.
- * Unreleased is ignored. Invalid input returns an empty delta.
+ * Unreleased notes are included so pre-tag changes display cleanly. Invalid input returns an empty delta.
  */
 export function computeChangelogDelta(source: unknown, fromVersion: unknown, toVersion: unknown): ChangelogDelta {
   const from = typeof fromVersion === 'string' ? fromVersion : '';
@@ -40,7 +40,11 @@ export function computeChangelogDelta(source: unknown, fromVersion: unknown, toV
   const toNorm = normalizeVersion(to);
   if (fromNorm === null || toNorm === null) return emptyDelta(from, to);
   const selected = parseChangelogMarkdown(source).filter((row) => inDelta(row, fromNorm, toNorm));
-  selected.sort((a, b) => compareSemver(b.version, a.version));
+  selected.sort((a, b) => {
+    if (a.version === 'unreleased') return -1;
+    if (b.version === 'unreleased') return 1;
+    return compareSemver(b.version, a.version);
+  });
   return {
     fromVersion: from,
     toVersion: to,

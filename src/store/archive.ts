@@ -1,5 +1,7 @@
 /** SHA-256 client-binder archive export. */
 import { sha256Canonical } from '../core/canonical.ts';
+import { maskEin } from '../profile/mask.ts';
+import { maskRegistrations } from '../profile/prefill.ts';
 import { PACKAGE_NAME, PACKAGE_VERSION } from '../version.ts';
 import { writeJsonAtomic } from './atomic.ts';
 import { loadClientStore } from './vault.ts';
@@ -17,6 +19,13 @@ export interface ClientArchive {
   readonly sha256: string;
 }
 
+function maskedArchiveStore(store: ClientStore): ClientStore {
+  const payload: ClientStore = { ...store, registrations: maskRegistrations(store.registrations) };
+  const einMasked = payload['einMasked'];
+  if (typeof einMasked === 'string') payload['einMasked'] = maskEin(einMasked);
+  return payload;
+}
+
 /** Builds a sealed client archive. exportedAt is caller-supplied for determinism. */
 export function buildClientArchive(store: ClientStore, exportedAt: string): ClientArchive {
   const unsigned = {
@@ -26,7 +35,7 @@ export function buildClientArchive(store: ClientStore, exportedAt: string): Clie
     clientId: store.clientId,
     taxYear: store.taxYear,
     exportedAt,
-    payload: store,
+    payload: maskedArchiveStore(store),
   };
   return { ...unsigned, sha256: sha256Canonical(unsigned) };
 }

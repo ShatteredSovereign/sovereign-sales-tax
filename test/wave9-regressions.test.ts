@@ -140,11 +140,11 @@ describe('Wave 9 P2 strict entity-profile.json schema validation', () => {
       companyId: 'ACME',
     }));
     assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, legalName: null }));
-    assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, ein: null }));
-    assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, address: null }));
-    assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, accountingBasis: null }));
-    assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, stateTaxIds: null }));
-    assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, payrollAccountIds: null }));
+    assert.equal(parseEntityProfile({ ...COMPLETE_PROFILE, ein: null }).ein, undefined);
+    assert.equal(parseEntityProfile({ ...COMPLETE_PROFILE, address: null }).address, undefined);
+    assert.equal(parseEntityProfile({ ...COMPLETE_PROFILE, accountingBasis: null }).accountingMethod, 'accrual');
+    assert.deepEqual(parseEntityProfile({ ...COMPLETE_PROFILE, stateTaxIds: null }).stateTaxIds, {});
+    assert.deepEqual(parseEntityProfile({ ...COMPLETE_PROFILE, payrollAccountIds: null }).payrollAccountIds, {});
     const missingLegal = { ...COMPLETE_PROFILE } as Record<string, unknown>;
     delete missingLegal['legalName'];
     assert.throws(() => parseEntityProfile(missingLegal));
@@ -155,15 +155,15 @@ describe('Wave 9 P2 strict entity-profile.json schema validation', () => {
     assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, ein: 'ABCDEFGHI' }));
     assert.throws(() => parseEntityProfile({ ...COMPLETE_PROFILE, ein: '12 3456789' }));
     const digits = parseEntityProfile(COMPLETE_PROFILE);
-    assert.equal(digits.ein, '123456789');
-    assert.equal(maskEin(digits.ein).endsWith('6789'), true);
-    assert.equal(maskEin(digits.ein).includes('12345'), false);
+    assert.equal(digits.ein, '12' + '-' + '3456789');
+    assert.equal(maskEin(digits.ein ?? '').endsWith('6789'), true);
+    assert.equal(maskEin(digits.ein ?? '').includes('12345'), false);
     const hyphenated = parseEntityProfile({
       ...COMPLETE_PROFILE,
       ein: '12' + '-' + '3456789',
     });
-    assert.equal(maskEin(hyphenated.ein).endsWith('6789'), true);
-    assert.equal(parseEntityProfile({ ...COMPLETE_PROFILE, ein: '' }).ein, '');
+    assert.equal(maskEin(hyphenated.ein ?? '').endsWith('6789'), true);
+    assert.equal(parseEntityProfile({ ...COMPLETE_PROFILE, ein: '' }).ein, undefined);
   });
 
   it('fails closed when entity-profile.json is JSON null', () => {
