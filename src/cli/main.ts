@@ -7,7 +7,7 @@ import { formatChangelogDelta } from '../changelog/format.ts';
 import { readLocalChangelogMarkdown } from '../changelog/load.ts';
 import { SalesTaxError } from '../core/errors.ts';
 import { PACKAGE_NAME, PACKAGE_VERSION, packageBanner } from '../version.ts';
-import { checkForUpdate, type CheckUpdateResult } from './check-update.ts';
+import { checkForUpdate, type CheckUpdateResult } from '../updates/check-update.ts';
 import { helpText } from './help.ts';
 import { assertKnownFlags, CliUsageError, parseArgv, type CliIo } from './parse.ts';
 import { commandHandler } from './registry.ts';

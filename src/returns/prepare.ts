@@ -51,9 +51,9 @@ function monthlyBuckets(map: Map<string, number>): { month: string; taxDueCents:
 }
 
 function filingIsTimely(input: PrepareReturnInput, daysLate: number): boolean {
-  if (!input.timely) return false;
-  if (input.paidDate === undefined) return daysLate === 0;
-  if (input.dueDate === undefined || input.filedDate === undefined) return daysLate === 0;
+  if (!input.timely || daysLate > 0) return false;
+  if (input.paidDate === undefined) return true;
+  if (input.dueDate === undefined || input.filedDate === undefined) return true;
   return input.filedDate <= input.dueDate;
 }
 

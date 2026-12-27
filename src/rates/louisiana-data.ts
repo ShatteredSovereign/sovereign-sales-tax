@@ -4,12 +4,13 @@
  * Parishwide/unincorporated local rates compiled from LATA city-to-parish tables and Parish E-File domicile codes.
  * Municipal and special-district rows cover first-class parishes; custom overrides are supported at lookup time.
  *
- * Local versions start on the documented current-rate effective date for that parish or district.
- * District-specific dates:
+ * Published table dates are schedule metadata. Local versions keep a prior window from
+ * 2018-07-01 so historical lookups (including 2024 4.45% state) resolve instead of failing.
+ * District levy-start dates still fail closed before the levy:
  * - 2815 Downtown Lafayette EDD: 2020-07-01 (1% EDD levy; LCG CAFR)
  * - 1702 / 1707 City of Baker: 2003-07-01 (Baker school 2% levy; city 2.5% from 2001-10-01)
  * - 3601 French Quarter EDD: 2021-10-01 (FQEDD Resolution R-2021-4)
- * Lookups before a row's effectiveFrom fail closed with INVALID_DATE.
+ * West Feliciana parishwide local rate decreased from 5.00% to 4.50% on 2026-10-01.
  *
  * Table rows are parishCode|name|slug|defaultDomicile|defaultName|localRatePpm|effectiveDate|extras.
  * Extra domiciles are code~name~ppm~kind[~effectiveFrom], separated by semicolons.
@@ -17,9 +18,10 @@
 import { fail } from '../core/errors.ts';
 import { TABLE_VERSION } from '../version.ts';
 import type { LouisianaDomicileRecord, LouisianaParishRecord } from './types.ts';
-import { openVersion } from './versions.ts';
+import { localRateVersions } from './versions.ts';
 
 const SRC = 'LATA city-to-parish rate tables; Louisiana Remote Sellers / Parish E-File domicile codes; LDR state rate 5.00% effective 2025-01-01';
+const PRIOR_LOCAL_PPM: Readonly<Record<string, number>> = { 'west-feliciana': 50_000 };
 
 const PARISH_TABLE = `
 01|Acadia Parish|acadia|0100|Unincorporated Acadia Parish|42500|2025-01-01|
@@ -99,32 +101,42 @@ function domicile(seed: {
   readonly ppm: number;
   readonly kind: LouisianaDomicileRecord['kind'];
   readonly from: string;
+  readonly levyStart: boolean;
+  readonly priorPpm: number;
 }): LouisianaDomicileRecord {
   return {
     domicileCode: seed.code,
     name: seed.name,
     localRatePpm: seed.ppm,
     kind: seed.kind,
-    versions: [openVersion(seed.ppm, seed.from)],
+    versions: localRateVersions(seed.ppm, seed.from, seed.levyStart, seed.priorPpm),
   };
 }
 
-function parseExtra(raw: string, parishFrom: string): LouisianaDomicileRecord {
+function parseExtra(raw: string, parishFrom: string, priorPpm: number): LouisianaDomicileRecord {
   const parts = raw.split('~');
   const ppm = Number(parts[2]);
   if (!Number.isInteger(ppm)) fail('INVALID_INPUT', `Invalid Louisiana domicile rate: ${raw}`);
+  const levyStart = parts[4] !== undefined;
   return domicile({
     code: parts[0] ?? '',
     name: parts[1] ?? '',
     ppm,
     kind: kindOf(parts[3] ?? ''),
     from: parts[4] ?? parishFrom,
+    levyStart,
+    priorPpm: levyStart ? ppm : priorPpm,
   });
 }
 
-function parseDomiciles(raw: string, fallback: LouisianaDomicileRecord, parishFrom: string): LouisianaDomicileRecord[] {
+function parseDomiciles(
+  raw: string,
+  fallback: LouisianaDomicileRecord,
+  parishFrom: string,
+  priorPpm: number,
+): LouisianaDomicileRecord[] {
   if (raw.length === 0) return [fallback];
-  const rows = raw.split(';').map((item) => parseExtra(item, parishFrom));
+  const rows = raw.split(';').map((item) => parseExtra(item, parishFrom, priorPpm));
   return rows.some((row) => row.domicileCode === fallback.domicileCode) ? rows : [fallback, ...rows];
 }
 
@@ -141,17 +153,21 @@ function field(parts: readonly string[], index: number): string {
 
 function parseParish(line: string): LouisianaParishRecord {
   const row = parishParts(line);
+  const slug = field(row.parts, 2);
+  const priorPpm = PRIOR_LOCAL_PPM[slug] ?? row.ppm;
   const fallback = domicile({
     code: field(row.parts, 3),
     name: field(row.parts, 4),
     ppm: row.ppm,
     kind: 'parish',
     from: row.effectiveDate,
+    levyStart: false,
+    priorPpm,
   });
   return {
     parishCode: field(row.parts, 0),
     name: field(row.parts, 1),
-    slug: field(row.parts, 2),
+    slug,
     defaultDomicileCode: field(row.parts, 3),
     defaultDomicileName: field(row.parts, 4),
     localRatePpm: row.ppm,
@@ -160,8 +176,8 @@ function parseParish(line: string): LouisianaParishRecord {
     effectiveFrom: row.effectiveDate,
     effectiveTo: null,
     source: SRC,
-    versions: [openVersion(row.ppm, row.effectiveDate)],
-    domiciles: parseDomiciles(field(row.parts, 7), fallback, row.effectiveDate),
+    versions: localRateVersions(row.ppm, row.effectiveDate, false, priorPpm),
+    domiciles: parseDomiciles(field(row.parts, 7), fallback, row.effectiveDate, priorPpm),
   };
 }
 

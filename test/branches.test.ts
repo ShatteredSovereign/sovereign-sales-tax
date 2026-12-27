@@ -84,7 +84,7 @@ describe('branch coverage for fail-closed paths', () => {
     assert.throws(() => resolveRate({ state: 'ZZ', date: '2026-06-15' }));
     assert.throws(() => resolveRate({ state: 'LA', parish: 'no-such', date: '2026-06-15' }));
     assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2025-01-01' }).stateRatePpm, 50_000);
-    assert.throws(() => resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }));
+    assert.equal(resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' }).stateRatePpm, 44_500);
     const named = resolveRate({ state: 'LA', parish: 'East Baton Rouge', date: '2026-07-15' });
     assert.equal(named.parish, 'east-baton-rouge');
   });

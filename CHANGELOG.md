@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- Add shared `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with unknown-field preservation. `sst init` and `sst ui` prefill legal name, state, EIN, and state/parish tax IDs from an existing profile.
+- Add loopback-only `sst ui [--host 127.0.0.1] [--port 4176] [--dir] [--open]` local web UI for company/nexus setup, exemption certificates, return prep with balanced GL journals, and local What's New / check-update notes.
+
 ### Bug fixes
+
+- Restore historical Louisiana local rate lookups for dates before a parish's latest published schedule, including Orleans `2024-12-31` at the 4.45% state rate.
+- Treat `daysLate > 0` as late for vendor compensation even when filed and paid dates look timely.
 
 ### Tax-law updates
 
@@ -27,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Bug fixes
 
 - Reject invalid CLI boolean values such as `--timely maybe` with exit code 2.
-- Version Louisiana local and EDD rates from documented district effective dates instead of a blanket `2018-07-01`. Pre-effective lookups fail closed.
+- Version Louisiana local and EDD rates from documented district effective dates instead of a blanket `2018-07-01`. District levy-start lookups still fail closed before the levy.
 
 ### Tax-law updates
 

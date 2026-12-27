@@ -79,6 +79,15 @@ describe('P2-A paidDate vendor compensation and late-payment penalty', () => {
     assert.equal(paymentIsTimely({}), true);
     assert.equal(resolveDaysLate({ dueDate: '2026-07-20', filedDate: '2026-07-20' }), 0);
   });
+
+  it('treats daysLate > 0 as late even when filed and paid dates look timely', () => {
+    const ws = prep(store({ sales }), {
+      timely: true, daysLate: 45, dueDate: '2026-07-20', filedDate: '2026-07-20', paidDate: '2026-07-20',
+    });
+    assert.equal(ws.daysLate, 45);
+    assert.equal(ws.vendorCompensationCents, 0);
+    assert.equal(ws.penaltyCents, 45_000);
+  });
 });
 
 describe('P2-B fail-closed purchasePurpose on scope-restricted certificates', () => {
@@ -166,6 +175,21 @@ describe('P2-E historical local effective dates', () => {
     }).localRatePpm, 60_000);
     const la = getStateRate('LA');
     assert.equal(la.versions[0]?.ratePpm, 44_500);
+  });
+
+  it('resolves historical local rates before the latest parish schedule date', () => {
+    const orleans = resolveRate({ state: 'LA', parish: 'orleans', date: '2024-12-31' });
+    assert.equal(orleans.stateRatePpm, 44_500);
+    assert.equal(orleans.localRatePpm, 50_000);
+    const lafayette = resolveRate({ state: 'LA', parish: 'lafayette', date: '2025-09-30' });
+    assert.equal(lafayette.stateRatePpm, 50_000);
+    assert.equal(lafayette.localRatePpm, 40_000);
+    const lincoln = resolveRate({ state: 'LA', parish: 'lincoln', date: '2026-09-30' });
+    assert.equal(lincoln.stateRatePpm, 50_000);
+    assert.equal(lincoln.localRatePpm, 37_500);
+    const westFeliciana = resolveRate({ state: 'LA', parish: 'west-feliciana', date: '2026-09-30' });
+    assert.equal(westFeliciana.localRatePpm, 50_000);
+    assert.equal(resolveRate({ state: 'LA', parish: 'west-feliciana', date: '2026-10-01' }).localRatePpm, 45_000);
   });
 });
 

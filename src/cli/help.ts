@@ -16,6 +16,7 @@ const COMMAND_LINES = [
   '  export-client-archive    Export a SHA-256 sealed client binder',
   '  check-update             Check npm for a newer version (manual only)',
   '  whats-new                Show local What\'s New notes (--all|--peek)',
+  '  ui                       Start the loopback local web UI (--host|--port|--open)',
   '  feedback                 Print a redacted GitHub issue draft (no network)',
 ] as const;
 

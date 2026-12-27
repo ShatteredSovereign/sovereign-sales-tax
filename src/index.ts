@@ -14,3 +14,11 @@ export { evaluateExemption } from './certificates/index.ts';
 export { initClientStore, loadClientStore, rolloverClientYear, exportClientArchive } from './store/index.ts';
 export { prepareReturn, worksheetToMarkdown } from './returns/index.ts';
 export { DEFAULT_GL_ACCOUNTS, exportGlRemittance, exportGlSalesInvoice, exportGlUseTaxAccrual } from './bridge/index.ts';
+export {
+  ENTITY_PROFILE_SCHEMA,
+  loadEntityProfileIfPresent,
+  parseEntityProfile,
+  saveEntityProfile,
+} from './profile/index.ts';
+export type { EntityProfile } from './profile/index.ts';
+export { startSalesTaxUiServer } from './ui/index.ts';
