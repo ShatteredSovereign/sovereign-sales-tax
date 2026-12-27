@@ -36,6 +36,7 @@ export interface SaleRecord {
   readonly customerId?: string;
   readonly certificateId?: string;
   readonly exemptionReason?: string;
+  readonly exemptSalesCents?: number;
   readonly taxCollectedCents?: number;
   readonly purchasePurpose?: PurchasePurpose;
   readonly productCategory?: ProductCategory;

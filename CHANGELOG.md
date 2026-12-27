@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug fixes
 
+- Preserve imported `certificateId`, `exemptionReason`, `customerId`, and `purchasePurpose` on sales rows, match them against the exemption certificate vault, and apply CSV `exempt_sales` so taxable sales equal gross minus exempt in integer cents.
+- Make `sst return-prep`, `sst nexus`, and sales/purchase import idempotent: re-importing the same file skips duplicate rows by content hash and file fingerprint and reports the skipped count.
+- Compute `--late` statutory penalties in integer cents for Texas (Tax Code §151.703, 5% / 10%), Louisiana R-1029 (La. R.S. 47:1602), and other supported states, including GL remittance.
 - Mask `taxIds.ein` on `GET /api/profile`, populate `einMasked` from that nested EIN, and strip raw `ein`/`ssn`/`tin` values from the browser JSON.
 - Render structured `sovereign.entity-profile.v1` address objects as a single street/city/state line in Company & Nexus instead of raw JSON.
 - Display nexus sales, return net-due totals, and GL debit/credit amounts as dollars (`$30,500.00`) while keeping integer cents in API storage.

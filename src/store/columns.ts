@@ -18,9 +18,17 @@ export const DOLLAR_ALIASES = [
   'sales_amount', 'salesAmount', 'amount',
 ] as const;
 export const TX_ALIASES = ['transactions', 'tx_count', 'txCount', 'transactionCount', 'transaction_count'] as const;
+export const GROSS_DOLLAR_ALIASES = ['gross_sales', 'grossSales', 'gross'] as const;
+export const TAXABLE_DOLLAR_ALIASES = ['taxable_sales', 'taxableSales', 'taxable'] as const;
+export const GENERIC_DOLLAR_ALIASES = ['sales_amount', 'salesAmount', 'amount'] as const;
 export const EXEMPT_DOLLAR_ALIASES = ['exempt_sales', 'exemptSales', 'exempt'] as const;
+export const EXEMPT_CENTS_ALIASES = ['exemptSalesCents', 'exempt_sales_cents'] as const;
 export const TAX_COLLECTED_ALIASES = ['tax_collected', 'taxCollected', 'taxCollectedCents'] as const;
 export const SALE_ID_ALIASES = ['saleId', 'sale_id', 'id'] as const;
+export const CERTIFICATE_ID_ALIASES = ['certificateId', 'certificate_id', 'cert_id', 'certId'] as const;
+export const CUSTOMER_ID_ALIASES = ['customerId', 'customer_id', 'customer'] as const;
+export const EXEMPTION_REASON_ALIASES = ['exemptionReason', 'exemption_reason', 'reasonCode', 'reason_code'] as const;
+export const PURCHASE_PURPOSE_ALIASES = ['purchasePurpose', 'purchase_purpose'] as const;
 export const PURCHASE_ID_ALIASES = ['purchaseId', 'purchase_id', 'id'] as const;
 export const TAX_PAID_CENTS_ALIASES = ['taxPaidCents', 'tax_paid_cents'] as const;
 export const TAX_PAID_DOLLAR_ALIASES = ['tax_paid', 'taxPaid'] as const;

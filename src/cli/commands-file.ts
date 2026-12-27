@@ -12,7 +12,7 @@ import {
 import { exportClientArchive, loadClientStore, rolloverClientYear, saveClientStore } from '../store/index.ts';
 import type { FilingFrequency } from '../store/types.ts';
 import { storeDir } from './commands-core.ts';
-import { canonicalizeCliStoreSales, mergeCliIntake } from './merge-intake.ts';
+import { canonicalizeCliStoreSales, mergeCliIntake, type CliIntakeMergeResult } from './merge-intake.ts';
 import {
   CliUsageError,
   emit,
@@ -32,8 +32,9 @@ function asFrequency(raw: string): FilingFrequency {
 export function cmdNexus(flags: ReadonlyMap<string, string | true>, io: CliIo): number {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
-  mergeCliIntake(dir, clientId, flags, false);
+  const merged = mergeCliIntake(dir, clientId, flags, false);
   canonicalizeCliStoreSales(dir, clientId);
+  noticeDuplicates(io, flags.get('json') === true, merged);
   const store = loadClientStore(dir, clientId);
   const windowRaw = optionalFlag(flags, 'window') ?? 'rolling-12';
   if (windowRaw !== 'rolling-12' && windowRaw !== 'calendar-year') {
@@ -85,10 +86,16 @@ function optionalDates(flags: ReadonlyMap<string, string | true>): {
   };
 }
 
+function noticeDuplicates(io: CliIo, json: boolean, merged: CliIntakeMergeResult): void {
+  const skipped = merged.skippedSales + merged.skippedPurchases;
+  if (json || skipped === 0) return;
+  io.stderr(`Skipped ${String(merged.skippedSales)} duplicate sales and ${String(merged.skippedPurchases)} duplicate purchases.`);
+}
+
 function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
   const dir = storeDir(flags);
   const clientId = requireFlag(flags, 'client-id');
-  mergeCliIntake(dir, clientId, flags, true);
+  const merged = mergeCliIntake(dir, clientId, flags, true);
   canonicalizeCliStoreSales(dir, clientId);
   const store = loadClientStore(dir, clientId);
   const frequency = asFrequency(optionalFlag(flags, 'frequency') ?? 'monthly');
@@ -105,19 +112,23 @@ function prepFromFlags(flags: ReadonlyMap<string, string | true>) {
     periodEnd: bounds.end,
     ...optionalDates(flags),
   });
-  return { store, worksheet, bounds };
+  return { store, worksheet, bounds, merged };
 }
 
 /** sst return-prep */
 export function cmdReturnPrep(flags: ReadonlyMap<string, string | true>, io: CliIo): number {
-  const { worksheet } = prepFromFlags(flags);
+  const { worksheet, merged } = prepFromFlags(flags);
+  const json = flags.get('json') === true;
+  noticeDuplicates(io, json, merged);
   const payload = {
     r1029: worksheet,
     parishEfile: worksheet.state === 'LA' ? toParishEfileWorksheet(worksheet) : null,
     markdown: worksheetToMarkdown(worksheet),
     csv: worksheetToCsv(worksheet),
+    skippedDuplicateSales: merged.skippedSales,
+    skippedDuplicatePurchases: merged.skippedPurchases,
   };
-  emit(io, flags.get('json') === true, payload, payload.markdown);
+  emit(io, json, payload, payload.markdown);
   return 0;
 }
 
