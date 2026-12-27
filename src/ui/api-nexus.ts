@@ -17,7 +17,7 @@ function maskedTaxId(raw: string): string {
 /** Builds the nexus tracker view model. Empty stores return SAFE rows, never HTTP 400. */
 export function nexusPayload(dir: string, asOf: string): unknown {
   const ctx = ensureUiStore(dir);
-  const profile = loadEntityProfileIfPresent(dir) ?? ctx.profile;
+  const profile = loadEntityProfileIfPresent(dir) ?? loadEntityProfileIfPresent(ctx.storeDir) ?? ctx.profile;
   const sales = nexusSalesFromStore(ctx.store.sales);
   const evaluations = evaluateNexus(sales, asOf, 'rolling-12');
   const byState = new Map(evaluations.map((row) => [row.state, row]));

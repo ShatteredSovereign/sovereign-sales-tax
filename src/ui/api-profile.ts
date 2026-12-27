@@ -51,7 +51,7 @@ function mergeIdMap(incoming: unknown, existing: Record<string, string>): Record
 /** GET payload: masked profile plus store identity. */
 export function readProfilePayload(dir: string): unknown {
   const ctx = ensureUiStore(dir);
-  const profile = loadEntityProfileIfPresent(dir) ?? ctx.profile;
+  const profile = loadEntityProfileIfPresent(dir) ?? loadEntityProfileIfPresent(ctx.storeDir) ?? ctx.profile;
   return {
     profile: maskProfileForUi(profile),
     clientId: ctx.store.clientId,

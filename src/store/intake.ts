@@ -5,6 +5,7 @@ import {
   CENTS_ALIASES,
   DATE_ALIASES,
   DOLLAR_ALIASES,
+  DOMICILE_ALIASES,
   hasAnyAlias,
   JURISDICTION_ALIASES,
   PARISH_ALIASES,
@@ -12,6 +13,7 @@ import {
   STATE_ALIASES,
 } from './columns.ts';
 import { parseRecords } from './csv.ts';
+import type { IntakeDefaults } from './intake-defaults.ts';
 import { purchaseFromIntake, SALE_EXPECTED, saleFromIntake } from './intake-map.ts';
 import type { IntakeRow } from './columns.ts';
 import type { PurchaseRecord, SaleRecord } from './types.ts';
@@ -19,9 +21,19 @@ import type { PurchaseRecord, SaleRecord } from './types.ts';
 const PURCHASE_EXPECTED =
   'state|state_code|destinationState, date, and amountCents|amount|gross_sales';
 
-function missingSaleColumns(keys: readonly string[]): string[] {
+function hasDefaultState(defaults?: IntakeDefaults): boolean {
+  return defaults?.state !== undefined && defaults.state.trim() !== '';
+}
+
+function hasSaleGeography(keys: readonly string[], defaults?: IntakeDefaults): boolean {
+  if (hasDefaultState(defaults)) return true;
+  if (hasAnyAlias(keys, STATE_ALIASES) || hasAnyAlias(keys, JURISDICTION_ALIASES)) return true;
+  return hasAnyAlias(keys, PARISH_ALIASES) || hasAnyAlias(keys, DOMICILE_ALIASES);
+}
+
+function missingSaleColumns(keys: readonly string[], defaults?: IntakeDefaults): string[] {
   const missing: string[] = [];
-  if (!hasAnyAlias(keys, STATE_ALIASES) && !hasAnyAlias(keys, JURISDICTION_ALIASES) && !hasAnyAlias(keys, PARISH_ALIASES)) {
+  if (!hasSaleGeography(keys, defaults)) {
     missing.push('state|state_code|destinationState|jurisdiction');
   }
   if (!hasAnyAlias(keys, CENTS_ALIASES) && !hasAnyAlias(keys, DOLLAR_ALIASES)) {
@@ -31,9 +43,9 @@ function missingSaleColumns(keys: readonly string[]): string[] {
   return missing;
 }
 
-function missingPurchaseColumns(keys: readonly string[]): string[] {
+function missingPurchaseColumns(keys: readonly string[], defaults?: IntakeDefaults): string[] {
   const missing: string[] = [];
-  if (!hasAnyAlias(keys, STATE_ALIASES) && !hasAnyAlias(keys, JURISDICTION_ALIASES)) {
+  if (!hasAnyAlias(keys, STATE_ALIASES) && !hasAnyAlias(keys, JURISDICTION_ALIASES) && !hasDefaultState(defaults)) {
     missing.push('state|state_code|destinationState');
   }
   if (!hasAnyAlias(keys, CENTS_ALIASES) && !hasAnyAlias(keys, DOLLAR_ALIASES)) {
@@ -56,29 +68,29 @@ function assertRows(count: number, kind: string): void {
 }
 
 /** Parses and validates sales records from CSV or JSON text. */
-export function parseSalesIntake(text: string): SaleRecord[] {
+export function parseSalesIntake(text: string, defaults?: IntakeDefaults): SaleRecord[] {
   const rows = parseRecords(text);
   assertRows(rows.length, 'Sales');
-  assertColumns(recordKeys(rows), missingSaleColumns(recordKeys(rows)), SALE_EXPECTED, 'Sales');
-  return rows.map((row, index) => saleFromIntake(row, index));
+  assertColumns(recordKeys(rows), missingSaleColumns(recordKeys(rows), defaults), SALE_EXPECTED, 'Sales');
+  return rows.map((row, index) => saleFromIntake(row, index, defaults));
 }
 
 /** Parses and validates purchase records from CSV or JSON text. */
-export function parsePurchasesIntake(text: string): PurchaseRecord[] {
+export function parsePurchasesIntake(text: string, defaults?: IntakeDefaults): PurchaseRecord[] {
   const rows = parseRecords(text);
   assertRows(rows.length, 'Purchases');
-  assertColumns(recordKeys(rows), missingPurchaseColumns(recordKeys(rows)), PURCHASE_EXPECTED, 'Purchases');
-  return rows.map((row, index) => purchaseFromIntake(row, index));
+  assertColumns(recordKeys(rows), missingPurchaseColumns(recordKeys(rows), defaults), PURCHASE_EXPECTED, 'Purchases');
+  return rows.map((row, index) => purchaseFromIntake(row, index, defaults));
 }
 
 /** Reads a sales CSV or JSON file into canonical sale records. */
-export function readSalesFile(path: string): SaleRecord[] {
-  return parseSalesIntake(readRegularFileUtf8(path));
+export function readSalesFile(path: string, defaults?: IntakeDefaults): SaleRecord[] {
+  return parseSalesIntake(readRegularFileUtf8(path), defaults);
 }
 
 /** Reads a purchases CSV or JSON file into canonical purchase records. */
-export function readPurchasesFile(path: string): PurchaseRecord[] {
-  return parsePurchasesIntake(readRegularFileUtf8(path));
+export function readPurchasesFile(path: string, defaults?: IntakeDefaults): PurchaseRecord[] {
+  return parsePurchasesIntake(readRegularFileUtf8(path), defaults);
 }
 
 function asRecord(row: unknown): IntakeRow {

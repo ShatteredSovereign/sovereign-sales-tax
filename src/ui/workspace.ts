@@ -1,9 +1,10 @@
 /** Resolve the sales-tax store directory and active client for sst ui. */
 import { existsSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { loadEntityProfileIfPresent } from '../profile/io.ts';
 import { applyProfileToStore } from '../profile/prefill.ts';
 import { emptyEntityProfile } from '../profile/schema.ts';
+import { isSalesTaxWorkspaceJson, peekJsonObject } from '../store/peek-json.ts';
 import { defaultStoreDir } from '../store/vault.ts';
 import { initClientStore, loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { ClientStore } from '../store/types.ts';
@@ -18,10 +19,15 @@ export function resolveUiStoreDir(dir: string): string {
   return existsSync(nested) ? nested : abs;
 }
 
+function isSalesTaxClientFile(path: string): boolean {
+  return isSalesTaxWorkspaceJson(peekJsonObject(path));
+}
+
 function clientIdsIn(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((name) => CLIENT_FILE.test(name) && name !== 'entity-profile.json')
+    .filter((name) => CLIENT_FILE.test(name) && isSalesTaxClientFile(join(dir, name)))
+    .sort()
     .map((name) => name.slice(0, -5));
 }
 
