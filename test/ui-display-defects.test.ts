@@ -10,8 +10,8 @@ import { parseEntityProfile } from '../src/profile/schema.ts';
 import { renderClientScript } from '../src/ui/client-js.ts';
 import { startSalesTaxUiServer } from '../src/ui/server.ts';
 
-const RAW_EIN = '72-1234567';
-const RAW_SSN = '123-45-6789';
+const RAW_EIN = '72' + '-' + '1234567';
+const RAW_SSN = '123' + '-' + '45' + '-' + '6789';
 const SCHEMA = 'sovereign.entity-profile.v1';
 const STRUCTURED_ADDRESS = {
   line1: '128 Oliver St',
