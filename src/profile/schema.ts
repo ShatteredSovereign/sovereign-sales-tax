@@ -6,22 +6,40 @@ import {
   type EntityProfile,
 } from './types.ts';
 
+const EIN_DIGITS = /^\d{9}$/;
+const EIN_HYPHENATED = /^\d{2}-\d{7}$/;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function asString(value: unknown, fallback: string): string {
-  return typeof value === 'string' ? value : fallback;
+function requirePresent(raw: Record<string, unknown>, key: string): unknown {
+  if (!(key in raw) || raw[key] === undefined) fail('INVALID_INPUT', `${key} is required.`);
+  if (raw[key] === null) fail('INVALID_INPUT', `${key} must not be null.`);
+  return raw[key];
 }
 
-function asBasis(value: unknown): AccountingBasis {
+function requireString(raw: Record<string, unknown>, key: string): string {
+  const value = requirePresent(raw, key);
+  if (typeof value !== 'string') fail('INVALID_INPUT', `${key} must be a string.`);
+  return value;
+}
+
+function requireEin(raw: Record<string, unknown>): string {
+  const ein = requireString(raw, 'ein').trim();
+  if (ein.length === 0) return '';
+  if (EIN_DIGITS.test(ein) || EIN_HYPHENATED.test(ein)) return ein;
+  fail('INVALID_INPUT', 'ein must be 9 digits or NN-NNNNNNN.');
+}
+
+function asBasis(raw: Record<string, unknown>): AccountingBasis {
+  const value = requirePresent(raw, 'accountingBasis');
   if (value === 'cash' || value === 'accrual') return value;
-  if (value === undefined) return 'accrual';
   fail('INVALID_INPUT', 'accountingBasis must be cash or accrual.');
 }
 
-function asStringMap(value: unknown, label: string): Record<string, string> {
-  if (value === undefined) return {};
+function asStringMap(raw: Record<string, unknown>, label: string): Record<string, string> {
+  const value = requirePresent(raw, label);
   if (!isRecord(value)) fail('INVALID_INPUT', `${label} must be an object.`);
   const blocked = new Set(['__proto__', 'constructor', 'prototype']);
   const out: Record<string, string> = Object.create(null) as Record<string, string>;
@@ -34,7 +52,7 @@ function asStringMap(value: unknown, label: string): Record<string, string> {
 }
 
 function requireCompanyId(raw: Record<string, unknown>): string {
-  const companyId = asString(raw['companyId'], '').trim();
+  const companyId = requireString(raw, 'companyId').trim();
   if (companyId.length === 0) fail('INVALID_INPUT', 'companyId is required.');
   return companyId;
 }
@@ -48,15 +66,15 @@ export function parseEntityProfile(raw: unknown): EntityProfile {
   const profile = { ...raw } as EntityProfile;
   profile.schemaVersion = ENTITY_PROFILE_SCHEMA;
   profile.companyId = requireCompanyId(raw);
-  profile.legalName = asString(raw['legalName'], '');
-  profile.entityType = asString(raw['entityType'], '');
-  profile.ein = asString(raw['ein'], '');
-  profile.address = raw['address'] ?? '';
-  profile.state = asString(raw['state'], '').trim().toUpperCase();
-  profile.fiscalYearStart = asString(raw['fiscalYearStart'], '01-01');
-  profile.accountingBasis = asBasis(raw['accountingBasis']);
-  profile.stateTaxIds = asStringMap(raw['stateTaxIds'], 'stateTaxIds');
-  profile.payrollAccountIds = asStringMap(raw['payrollAccountIds'], 'payrollAccountIds');
+  profile.legalName = requireString(raw, 'legalName');
+  profile.entityType = requireString(raw, 'entityType');
+  profile.ein = requireEin(raw);
+  profile.address = requirePresent(raw, 'address');
+  profile.state = requireString(raw, 'state').trim().toUpperCase();
+  profile.fiscalYearStart = requireString(raw, 'fiscalYearStart');
+  profile.accountingBasis = asBasis(raw);
+  profile.stateTaxIds = asStringMap(raw, 'stateTaxIds');
+  profile.payrollAccountIds = asStringMap(raw, 'payrollAccountIds');
   return profile;
 }
 

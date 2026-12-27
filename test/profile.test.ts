@@ -93,14 +93,14 @@ describe('entity-profile.json', () => {
     assert.throws(() => parseEntityProfile({ ...SAMPLE, stateTaxIds: [] }));
   });
 
-  it('fills defaults, preserves unknown fields, and rejects bad maps', () => {
+  it('preserves unknown fields, trims companyId, and rejects bad maps', () => {
     const parsed = parseEntityProfile({
-      schemaVersion: 'sovereign.entity-profile.v1',
+      ...SAMPLE,
       companyId: '  ACME  ',
       extraNote: 'keep-me',
     });
     assert.equal(parsed.companyId, 'ACME');
-    assert.equal(parsed.legalName, '');
+    assert.equal(parsed.legalName, 'Acme LLC');
     assert.equal(parsed.accountingBasis, 'accrual');
     assert.equal(parsed.fiscalYearStart, '01-01');
     assert.equal(parsed['extraNote'], 'keep-me');
@@ -110,6 +110,7 @@ describe('entity-profile.json', () => {
     assert.throws(() => parseEntityProfile({ ...SAMPLE, payrollAccountIds: { LA: 9 } }));
     const empty = emptyEntityProfile({ companyId: 'Z', legalName: 'Zed', state: 'tx' });
     assert.equal(empty.state, 'TX');
+    assert.equal(parseEntityProfile(empty).ein, '');
     assert.equal(loadEntityProfileIfPresent(join(tmpdir(), 'sst-missing-profile-dir')), null);
   });
 

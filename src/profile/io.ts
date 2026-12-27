@@ -24,7 +24,6 @@ export function loadEntityProfileIfPresent(dir: string): EntityProfile | null {
   const path = findEntityProfilePath(dir);
   if (path === null) return null;
   const raw = readJsonOrNull(path);
-  if (raw === null) return null;
   return parseEntityProfile(raw);
 }
 
