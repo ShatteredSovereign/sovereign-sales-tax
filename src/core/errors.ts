@@ -16,6 +16,7 @@ export type SalesTaxErrorCode =
   | 'NOT_FOUND'
   | 'SCHEMA_UNSUPPORTED'
   | 'IO_ERROR'
+  | 'NOT_ALLOWED'
   | 'USAGE';
 
 /** Typed fail-closed error carrying a machine-readable SalesTaxErrorCode. */

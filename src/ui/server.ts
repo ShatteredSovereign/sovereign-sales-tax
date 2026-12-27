@@ -33,14 +33,16 @@ export async function startSalesTaxUiServer(options: {
   readonly dir: string;
   readonly host?: string;
   readonly port?: number;
+  readonly licensePublicKey?: string | null;
 }): Promise<SalesTaxUiServer> {
   const host = assertLoopbackHost(options.host ?? DEFAULT_UI_HOST);
   const requested = assertUiPort(options.port ?? DEFAULT_UI_PORT);
   const csrfToken = generateCsrfToken();
+  const licensePublicKey = options.licensePublicKey ?? null;
   const server = createServer((req, res) => {
     const port = boundPort(server, requested);
     if (!enforceUiSecurity(req, res, port, csrfToken)) return;
-    void dispatchUiRequest(req, res, { dir: options.dir, csrfToken });
+    void dispatchUiRequest(req, res, { dir: options.dir, csrfToken, licensePublicKey });
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

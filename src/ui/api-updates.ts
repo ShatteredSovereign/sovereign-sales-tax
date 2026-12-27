@@ -1,9 +1,13 @@
-/** Local What's New and manual check-update payloads for the UI. */
+/** Local What's New, check-update, and offline license payloads for the UI. */
 import { computeChangelogDelta } from '../changelog/delta.ts';
 import { formatChangelogDelta } from '../changelog/format.ts';
 import { readLocalChangelogMarkdown } from '../changelog/load.ts';
+import { fail } from '../core/errors.ts';
+import { activateLicenseKey, getActiveLicenseStatus } from '../support/license-store.ts';
 import { checkForUpdate } from '../updates/check-update.ts';
 import { PACKAGE_NAME, PACKAGE_VERSION } from '../version.ts';
+import type { UiRequestBody } from './http.ts';
+import { resolveUiStoreDir } from './workspace.ts';
 
 function localMarkdown(): string {
   return readLocalChangelogMarkdown(undefined, process.cwd()) ?? '';
@@ -25,4 +29,20 @@ export async function checkUpdatePayload(): Promise<unknown> {
   const toVersion = result.latestVersion ?? PACKAGE_VERSION;
   const delta = computeChangelogDelta(localMarkdown(), PACKAGE_VERSION, toVersion);
   return { ...result, changelogDelta: delta, text: formatChangelogDelta(delta, 'text') };
+}
+
+/** Re-verified PII-free license status for the License & Updates panel. */
+export function licenseStatusPayload(dir: string, publicKey: string | null): unknown {
+  return getActiveLicenseStatus(resolveUiStoreDir(dir), publicKey);
+}
+
+function licenseKeyOf(body: UiRequestBody): string {
+  const value = body['licenseKey'];
+  return typeof value === 'string' ? value : '';
+}
+
+/** Activates a signed SOV1 key offline and returns the re-verified status. */
+export function activateLicensePayload(dir: string, body: UiRequestBody, publicKey: string | null): unknown {
+  if (publicKey === null) fail('NOT_ALLOWED', 'Ed25519 license public key is not configured.');
+  return activateLicenseKey(resolveUiStoreDir(dir), licenseKeyOf(body), publicKey);
 }

@@ -25,6 +25,7 @@ const KNOWN = new Set([
   'period', 'frequency', 'timely', 'late', 'due-date', 'filed-date', 'paid-date',
   'days-late', 'out', 'from-year', 'to-year', 'sales', 'purchases', 'exported-at',
   'all', 'peek', 'type', 'title', 'summary', 'host', 'port', 'open',
+  'public-key-file',
 ]);
 
 /** Injected stdout/stderr writers for the CLI. */

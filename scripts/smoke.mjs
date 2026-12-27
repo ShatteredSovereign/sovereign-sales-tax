@@ -34,7 +34,17 @@ try {
   assert.equal(calc.stateTaxCents, 500);
   assert.equal(calc.localTaxCents, 500);
 
-  console.log('Smoke test passed: CLI version, LA rates, init, and Orleans 10% math.');
+  const licenseOut = execFileSync(
+    process.execPath,
+    [bin, 'license', 'status', '--dir', tmp, '--json'],
+    { encoding: 'utf8' },
+  );
+  const license = JSON.parse(licenseOut);
+  assert.equal(license.status, 'community');
+  assert.equal(license.perpetualFallbackGuaranteed, true);
+  assert.equal(Object.hasOwn(license, 'licenseKey'), false);
+
+  console.log('Smoke test passed: CLI version, LA rates, init, Orleans 10% math, and community license status.');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

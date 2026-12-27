@@ -1,5 +1,6 @@
 /** sst ui — loopback local web UI. */
 import { SalesTaxError } from '../core/errors.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import { startSalesTaxUiServer, type SalesTaxUiServer } from '../ui/server.ts';
 import { openDefaultBrowser } from '../ui/open-browser.ts';
 import { DEFAULT_UI_HOST, DEFAULT_UI_PORT } from '../ui/loopback.ts';
@@ -36,6 +37,10 @@ export async function cmdUi(flags: ReadonlyMap<string, string | true>, io: CliIo
       dir: uiDir(flags),
       host: optionalFlag(flags, 'host') ?? DEFAULT_UI_HOST,
       port: uiPort(flags),
+      licensePublicKey: resolveLicensePublicKey(
+        optionalFlag(flags, 'public-key-file'),
+        process.env['SOVEREIGN_LICENSE_PUBLIC_KEY'],
+      ),
     });
     activeUi = server;
     io.stdout(`Sovereign Sales Tax UI running at ${server.url}`);

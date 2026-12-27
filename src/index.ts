@@ -22,3 +22,10 @@ export {
 } from './profile/index.ts';
 export type { EntityProfile } from './profile/index.ts';
 export { startSalesTaxUiServer } from './ui/index.ts';
+export {
+  activateLicenseKey,
+  getActiveLicenseStatus,
+  isVersionEntitled,
+  verifyLicenseEntitlement,
+} from './support/index.ts';
+export type { ActiveLicenseStatus, LicenseEntitlement } from './support/index.ts';

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- Add offline Ed25519 license verification (`SOV1` keys) with Sales Tax SKU and Business-and-above bundle gating, 2-Year Early Adopter Update Guarantee, and perpetual fallback. `sst license status` / `sst license activate <key>` and the local `sst ui` License & Updates panel report PII-free status with zero phone-home.
 - Add shared `entity-profile.json` (`sovereign.entity-profile.v1`) reader/writer with unknown-field preservation. `sst init` and `sst ui` prefill legal name, state, EIN, and state/parish tax IDs from an existing profile.
 - Add loopback-only `sst ui [--host 127.0.0.1] [--port 4176] [--dir] [--open]` local web UI for company/nexus setup, exemption certificates, return prep with balanced GL journals, and local What's New / check-update notes.
 

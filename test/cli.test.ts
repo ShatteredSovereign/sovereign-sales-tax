@@ -28,6 +28,7 @@ describe('CLI fail-closed flags', () => {
     assert.equal(await runCli(['--help'], help.io), 0);
     assert.match(help.out.join('\n'), /return-prep/);
     assert.match(help.out.join('\n'), /feedback/);
+    assert.match(help.out.join('\n'), /license/);
     const ver = capture();
     assert.equal(await runCli(['--version'], ver.io), 0);
     assert.match(ver.out.join('\n'), /0\.1\.1/);

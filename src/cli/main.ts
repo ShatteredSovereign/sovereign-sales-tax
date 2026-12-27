@@ -74,7 +74,7 @@ async function runParsed(argv: readonly string[], io: CliIo): Promise<number> {
   }
   const handler = commandHandler(parsed.command ?? '', cmdCheckUpdate);
   if (!handler) throw new CliUsageError(`Unknown command: ${parsed.command ?? ''}`);
-  return await handler(parsed.flags, io);
+  return await handler(parsed.flags, io, parsed.positionals);
 }
 
 /** Runs the CLI and returns an exit code. */

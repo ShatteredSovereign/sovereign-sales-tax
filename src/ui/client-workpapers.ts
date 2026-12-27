@@ -1,85 +1,9 @@
-/** Browser scripts for certificates, returns, and updates. Served at /app.js. */
-function certFormScript(): string {
-  return `
-  const form = el('form');
-  const grid = el('div', { class: 'grid' });
-  [['customerId','Customer'],['certificateNumber','Number'],['issuingState','State'],['reasonCode','Reason'],['issueDate','Issued'],['expirationDate','Expires'],['purchasePurpose','Purpose']].forEach(([name, label]) => {
-    const box = el('div');
-    box.appendChild(el('label', {}, label));
-    box.appendChild(el('input', { name }));
-    grid.appendChild(box);
-  });
-  form.appendChild(grid);
-  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Add certificate'));
-  form.appendChild(el('button', { type: 'button', id: 'verify-cert' }, 'Verify selected'));
-  const out = el('pre', { class: 'hint' }); form.appendChild(out);
-`;
-}
+/** Browser scripts for returns. Served at /app.js. */
+const RETURNS_PANEL_TITLE = 'Return Prep & GL Remittance';
 
-function certHandlersScript(): string {
-  return `
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    await api('/api/certs', { method: 'POST', body: JSON.stringify({
-      customerId: field(form, 'customerId'), certificateNumber: field(form, 'certificateNumber'),
-      issuingState: field(form, 'issuingState'), reasonCode: field(form, 'reasonCode') || 'RESALE',
-      issueDate: field(form, 'issueDate'), expirationDate: field(form, 'expirationDate'), purchasePurpose: field(form, 'purchasePurpose'), signed: true,
-    })});
-    await renderCerts();
-  });
-  form.querySelector('#verify-cert').addEventListener('click', async () => {
-    const result = await api('/api/certs/verify', { method: 'POST', body: JSON.stringify({
-      certificateId: field(form, 'certificateNumber'), customerId: field(form, 'customerId'),
-      issuingState: field(form, 'issuingState'), purchasePurpose: field(form, 'purchasePurpose'),
-      transactionDate: field(form, 'issueDate') || undefined,
-    })});
-    out.textContent = result.code + (result.allowed ? ' allowed' : ' blocked');
-  });
-  panel.appendChild(form);
-  selectCertRows(panel, form, data.certificates || []);
-`;
-}
-
-function certSelectScript(): string {
-  return `
-function fillCertForm(form, cert) {
-  if (!cert) return;
-  ['customerId','certificateNumber','issuingState','reasonCode','issueDate','expirationDate'].forEach((name) => {
-    form.elements[name].value = cert[name] || '';
-  });
-  form.elements.purchasePurpose.value = (cert.purchasePurpose || cert.type || cert.reasonCode || 'resale').toLowerCase();
-}
-function selectCertRows(panel, form, certs) {
-  fillCertForm(form, certs[certs.length - 1]);
-  const rows = [...panel.querySelectorAll('table tr')];
-  rows.forEach((tr, idx) => {
-    if (idx === 0 || !certs[idx - 1]) return;
-    if (idx === rows.length - 1) tr.classList.add('selected');
-    tr.addEventListener('click', () => {
-      rows.forEach((row) => row.classList.remove('selected'));
-      tr.classList.add('selected');
-      fillCertForm(form, certs[idx - 1]);
-    });
-  });
-}
-`;
-}
-
-/** Browser script for exemption certificates. */
-export function clientCertsScript(): string {
-  return `
-${certSelectScript()}
-async function renderCerts() {
-  const panel = $('panel-certs');
-  panel.replaceChildren();
-  panel.appendChild(el('h2', {}, 'Exemption Certificates'));
-  const data = await api('/api/certs');
-  panel.appendChild(table(['ID', 'Customer', 'Number', 'State', 'Reason', 'Purpose', 'Issued', 'Expires', 'Status'],
-    (data.certificates || []).map((c) => [c.certificateId, c.customerId, c.certificateNumber, c.issuingState, c.reasonCode, c.purchasePurpose || c.type || '', c.issueDate || '', c.expirationDate || '', c.status])));
-${certFormScript()}
-${certHandlersScript()}
-}
-`;
+/** Title shown on the return-prep panel. */
+export function returnsPanelTitle(): string {
+  return RETURNS_PANEL_TITLE;
 }
 
 function returnsFormScript(): string {
@@ -136,7 +60,7 @@ export function clientReturnsScript(): string {
 async function renderReturns() {
   const panel = $('panel-returns');
   panel.replaceChildren();
-  panel.appendChild(el('h2', {}, 'Return Prep & GL Remittance'));
+  panel.appendChild(el('h2', {}, '${RETURNS_PANEL_TITLE}'));
 ${returnsFormScript()}
 ${returnsSubmitScript()}
 }
@@ -147,39 +71,5 @@ function download(name, text, type) {
   a.download = name;
   a.click();
 }
-`;
-}
-
-/** Browser script for license notes and the manual update check. */
-export function clientUpdatesScript(): string {
-  return `
-async function renderLicense() {
-  const panel = $('panel-license');
-  panel.replaceChildren();
-  panel.appendChild(el('h2', {}, 'License & Updates'));
-  const local = await api('/api/updates');
-  panel.appendChild(el('p', {}, 'Installed version ' + local.version));
-  const pre = el('pre', { class: 'hint' });
-  pre.textContent = local.text || '';
-  panel.appendChild(pre);
-  const btn = el('button', { class: 'btn-accent', type: 'button' }, 'Check for updates');
-  const remote = el('pre', { class: 'hint' });
-  btn.addEventListener('click', async () => {
-    const result = await api('/api/check-update', { method: 'POST', body: '{}' });
-    remote.textContent = (result.status || '') + '\\n' + (result.text || '');
-  });
-  panel.appendChild(btn);
-  panel.appendChild(remote);
-}
-async function boot() {
-  await renderCompany();
-  await renderCerts();
-  await renderReturns();
-  await renderLicense();
-}
-boot().catch((err) => {
-  const panel = $('panel-company');
-  panel.textContent = err instanceof Error ? err.message : String(err);
-});
 `;
 }
