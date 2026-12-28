@@ -21,6 +21,8 @@ Zero runtime dependencies. Integer-cent money math. No telemetry and no backgrou
 
 This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.
 
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
+
 ## Install
 
 Requires Node.js 22.12 or newer.
