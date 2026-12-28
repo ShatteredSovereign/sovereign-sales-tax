@@ -1,7 +1,7 @@
 # sovereign-sales-tax
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](https://nodejs.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
 
@@ -20,6 +20,8 @@ Zero runtime dependencies. Integer-cent money math. No telemetry and no backgrou
 - Idempotent year-over-year client rollover and a SHA-256 client-binder archive (`sovereign.sales-tax.client-archive.v1`).
 
 This is a workpaper and computation engine. Confirm rates, exemptions, and filing positions against the current Department of Revenue and parish collector publications before filing.
+
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
 
 ## Install
 
@@ -114,4 +116,6 @@ CI runs on Ubuntu, macOS, and Windows with Node 22 and Node 24.
 
 ## License
 
-MIT. Copyright (c) 2026 Infinite Systems LLC (Tyler Tolbert).
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).
