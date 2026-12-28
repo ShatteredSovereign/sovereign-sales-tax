@@ -1,7 +1,7 @@
 # sovereign-sales-tax
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-sales-tax/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/license-Source--Available-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](https://nodejs.org/)
 [![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](package.json)
 
@@ -114,4 +114,6 @@ CI runs on Ubuntu, macOS, and Windows with Node 22 and Node 24.
 
 ## License
 
-MIT. Copyright (c) 2026 Infinite Systems LLC (Tyler Tolbert).
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).

@@ -2,7 +2,8 @@
   "name": "sovereign-sales-tax",
   "version": "0.2.0",
   "description": "Standalone local-first multi-state and Louisiana parish sales and use tax engine for Sovereign Suite. Built with Grok Build.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
   "author": {
     "name": "Tyler Tolbert",
     "url": "https://github.com/ShatteredSovereign"
