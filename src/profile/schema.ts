@@ -87,3 +87,5 @@ export function emptyEntityProfile(input: {
   rememberEntityProfileSource(profile, { ...profile });
   return profile;
 }
+
+export { readFiscalYear };
