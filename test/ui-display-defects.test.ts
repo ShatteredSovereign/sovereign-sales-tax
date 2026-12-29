@@ -28,24 +28,23 @@ function chromeBinary(): string | undefined {
 async function dumpUiDom(url: string): Promise<string | undefined> {
   const bin = chromeBinary();
   if (bin === undefined) return undefined;
-  const profile = mkdtempSync(join(tmpdir(), 'sst-chrome-ui-'));
-  try {
-    const html = await new Promise<string>((resolve, reject) => {
-      const child = spawn(bin, [
-        '--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`,
-        '--virtual-time-budget=5000', '--dump-dom', url,
-      ]);
-      let stdout = '';
-      child.stdout.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => { stdout += chunk; });
-      child.on('error', reject);
-      child.on('close', () => { resolve(stdout); });
+  const html = await new Promise<string>((resolve, reject) => {
+    const child = spawn(bin, [
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+      '--virtual-time-budget=5000', '--dump-dom', url,
+    ], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000, killSignal: 'SIGKILL' });
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => { stdout += chunk; });
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      if (signal === 'SIGKILL') reject(new Error('Chrome --dump-dom timed out after 15000ms.'));
+      else if (code !== 0) reject(new Error(`Chrome --dump-dom exited with code ${String(code)}.`));
+      else resolve(stdout);
     });
-    assert.equal(html.includes('panel-company'), true, 'Chrome dump-dom produced no UI HTML.');
-    return html;
-  } finally {
-    rmSync(profile, { recursive: true, force: true });
-  }
+  });
+  assert.equal(html.includes('panel-company'), true, 'Chrome dump-dom produced no UI HTML.');
+  return html;
 }
 
 function nestedTinProfile(): Record<string, unknown> {
