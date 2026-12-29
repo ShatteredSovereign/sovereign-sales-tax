@@ -104,7 +104,9 @@ function companyFormScript(): string {
   const ids = el('textarea', { name: 'stateTaxIds' });
   ids.value = JSON.stringify(p.stateTaxIds || {}, null, 2);
   form.appendChild(ids);
-  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Save company profile'));
+  const actions = el('div', { class: 'form-actions' });
+  actions.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Save company profile'));
+  form.appendChild(actions);
 `;
 }
 
@@ -123,7 +125,7 @@ function companySaveScript(): string {
   });
   panel.appendChild(form);
   const nexus = await api('/api/nexus');
-  panel.appendChild(el('h2', {}, '50-state nexus tracker'));
+  panel.appendChild(el('h2', { class: 'panel-subheading' }, '50-state nexus tracker'));
   panel.appendChild(table(['State', 'Name', 'Tax ID', 'Status', 'Sales'],
     (nexus.states || []).map((row) => [row.state, row.name, row.taxId, row.status, formatUsd(row.salesCents)])));
   panel.appendChild(el('h2', {}, 'Louisiana parish tracker'));
