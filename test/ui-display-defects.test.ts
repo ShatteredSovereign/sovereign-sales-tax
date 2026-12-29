@@ -32,28 +32,15 @@ async function dumpUiDom(url: string): Promise<string | undefined> {
     const child = spawn(bin, [
       '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
       '--virtual-time-budget=5000', '--dump-dom', url,
-    ], { stdio: ['ignore', 'pipe', 'ignore'] });
+    ], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000, killSignal: 'SIGKILL' });
     let stdout = '';
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      child.kill('SIGKILL');
-      reject(new Error('Chrome --dump-dom timed out after 15000ms.'));
-    }, 15_000);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => { stdout += chunk; });
-    child.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.on('close', () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(stdout);
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      if (signal === 'SIGKILL') reject(new Error('Chrome --dump-dom timed out after 15000ms.'));
+      else if (code !== 0) reject(new Error(`Chrome --dump-dom exited with code ${String(code)}.`));
+      else resolve(stdout);
     });
   });
   assert.equal(html.includes('panel-company'), true, 'Chrome dump-dom produced no UI HTML.');
