@@ -30,6 +30,11 @@ const BASE = [
   'pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}',
   '.ok{color:var(--ok)}.danger{color:var(--danger)}.gold{color:var(--gold)}',
   '.hidden{display:none}',
+  '.form-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}',
+  '.panel form{margin-bottom:20px}',
+  '.panel form:last-child{margin-bottom:0}',
+  '.panel-subheading{padding-top:16px;border-top:1px solid var(--border)}',
+  '.grid>*{min-width:0}',
   '.hint{color:var(--muted);font-size:.8rem}',
 ].join('\n');
 
