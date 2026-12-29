@@ -1,11 +1,10 @@
 /** Company profile load/save handlers for sst ui. */
-import { readFiscalYear } from '../profile/books.ts';
 import { formatProfileAddress } from '../profile/address-format.ts';
 import { isMaskedAccountPlaceholder, isMaskedEinPlaceholder } from '../profile/mask.ts';
 import { loadEntityProfileIfPresent, loadRawEntityProfileIfPresent, saveEntityProfile } from '../profile/io.ts';
 import { maskProfileForUi, maskRegistrations, applyProfileToStore } from '../profile/prefill.ts';
 import { isRecord } from '../profile/safe.ts';
-import { emptyEntityProfile, parseEntityProfile } from '../profile/schema.ts';
+import { emptyEntityProfile, parseEntityProfile, readFiscalYear } from '../profile/schema.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
 import { ensureUiStore } from './workspace.ts';
