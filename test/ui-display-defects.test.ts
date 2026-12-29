@@ -28,24 +28,36 @@ function chromeBinary(): string | undefined {
 async function dumpUiDom(url: string): Promise<string | undefined> {
   const bin = chromeBinary();
   if (bin === undefined) return undefined;
-  const profile = mkdtempSync(join(tmpdir(), 'sst-chrome-ui-'));
-  try {
-    const html = await new Promise<string>((resolve, reject) => {
-      const child = spawn(bin, [
-        '--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`,
-        '--virtual-time-budget=5000', '--dump-dom', url,
-      ]);
-      let stdout = '';
-      child.stdout.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => { stdout += chunk; });
-      child.on('error', reject);
-      child.on('close', () => { resolve(stdout); });
+  const html = await new Promise<string>((resolve, reject) => {
+    const child = spawn(bin, [
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+      '--virtual-time-budget=5000', '--dump-dom', url,
+    ], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let stdout = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGKILL');
+      reject(new Error('Chrome --dump-dom timed out after 15000ms.'));
+    }, 15_000);
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => { stdout += chunk; });
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
     });
-    assert.equal(html.includes('panel-company'), true, 'Chrome dump-dom produced no UI HTML.');
-    return html;
-  } finally {
-    rmSync(profile, { recursive: true, force: true });
-  }
+    child.on('close', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(stdout);
+    });
+  });
+  assert.equal(html.includes('panel-company'), true, 'Chrome dump-dom produced no UI HTML.');
+  return html;
 }
 
 function nestedTinProfile(): Record<string, unknown> {
