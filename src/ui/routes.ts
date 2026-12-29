@@ -1,3 +1,4 @@
+import { CPA_PRESENTATION_CSS, CPA_PRESENTATION_JS } from './cpa-presentation.ts';
 /** HTTP route dispatch for the local sales-tax UI. */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SalesTaxError } from '../core/errors.ts';
@@ -71,8 +72,8 @@ async function handlePost(req: IncomingMessage, res: ServerResponse, ctx: UiRout
 function handleGet(req: IncomingMessage, res: ServerResponse, ctx: UiRouteContext, path: string): boolean {
   const pages = new Map<string, () => void>([
     ['/', () => { sendText(res, HTTP_OK, 'text/html; charset=utf-8', renderUiHtml(ctx.csrfToken)); }],
-    ['/app.css', () => { sendText(res, HTTP_OK, 'text/css; charset=utf-8', renderStylesheet()); }],
-    ['/app.js', () => { sendText(res, HTTP_OK, 'text/javascript; charset=utf-8', renderClientScript()); }],
+    ['/app.css', () => { sendText(res, HTTP_OK, 'text/css; charset=utf-8', renderStylesheet() + '\n' + CPA_PRESENTATION_CSS); }],
+    ['/app.js', () => { sendText(res, HTTP_OK, 'text/javascript; charset=utf-8', renderClientScript() + '\n;\n' + CPA_PRESENTATION_JS); }],
     ['/api/health', () => { sendJson(res, HTTP_OK, { ok: true }); }],
     ['/api/profile', () => { sendJson(res, HTTP_OK, readProfilePayload(ctx.dir)); }],
     ['/api/nexus', () => { sendJson(res, HTTP_OK, nexusPayload(ctx.dir, queryOf(req, 'as-of') ?? '2026-12-31')); }],

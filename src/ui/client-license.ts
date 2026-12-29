@@ -146,7 +146,7 @@ async function renderLicense() {
   const statusPre = el('pre', { class: 'hint' });
   statusPre.textContent = licenseLines(status);
   panel.appendChild(statusPre);
-  panel.appendChild(el('p', { class: 'hint' }, 'Verification public key: ' + (status.publicKey || '')));
+  panel.appendChild(el('p', { class: 'hint' }, 'Licenses are checked on this computer.'));
 ${licenseActivateForm()}
   const local = await api('/api/updates');
   panel.appendChild(el('p', {}, 'Installed version ' + local.version));
