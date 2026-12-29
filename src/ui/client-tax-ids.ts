@@ -79,5 +79,7 @@ const CLIENT_TAX_IDS_SCRIPT = [
   "  form.appendChild(section);\n  return { body, empty, error, add };\n",
   "}\n",
 ].join('');
+// The profile response already contains only masked identifiers.
+const TRACKER_IDS_SCRIPT = "function savedTrackerIds(ids, jurisdictions) {\n  const index = taxIdJurisdictionIndex(jurisdictions), result = new Map();\n  Object.entries(ids).forEach(([key, value]) => {\n    const canonical = index.canonical(key), raw = String(value || '').trim();\n    if (!raw || result.has(canonical)) return;\n    const compact = raw.replace(/[^A-Za-z0-9]/g, '');\n    result.set(canonical, compact.length <= 4 ? '****' : '****' + compact.slice(-4));\n  });\n  return result;\n}\n";
 /** Returns the browser script for editing state and parish tax IDs. */
-export function clientTaxIdsScript(): string { return CLIENT_TAX_IDS_SCRIPT; }
+export function clientTaxIdsScript(): string { return CLIENT_TAX_IDS_SCRIPT + TRACKER_IDS_SCRIPT; }

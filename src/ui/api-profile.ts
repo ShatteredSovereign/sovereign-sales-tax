@@ -1,3 +1,4 @@
+import { readFiscalYear } from '../profile/books.ts';
 /** Company profile load/save handlers for sst ui. */
 import { formatProfileAddress } from '../profile/address-format.ts';
 import { isMaskedAccountPlaceholder, isMaskedEinPlaceholder } from '../profile/mask.ts';
@@ -121,9 +122,17 @@ function rawIdMap(value: unknown, fallback: Record<string, string>): Record<stri
 function applyAccountingEdit(merged: Record<string, unknown>, raw: Record<string, unknown> | null, body: UiRequestBody): void {
   if (typeof body['accountingBasis'] !== 'string' || body['accountingMethod'] !== undefined) return;
   merged['accountingBasis'] = body['accountingBasis'];
-  if (raw !== null && typeof raw['accountingMethod'] === 'string') {
+  if (raw === null || typeof raw['accountingMethod'] === 'string' || raw['accountingMethod'] === undefined) {
     merged['accountingMethod'] = body['accountingBasis'];
   }
+}
+
+function applyFiscalEdit(merged: Record<string, unknown>, current: string | undefined, body: UiRequestBody): void {
+  const start = body['fiscalYearStart'];
+  if (typeof start !== 'string' || start === current || body['fiscalYearEnd'] !== undefined) return;
+  const fiscal = readFiscalYear({ fiscalYearStart: start });
+  merged['fiscalYearStart'] = start;
+  merged['fiscalYearEnd'] = fiscal.fiscalYearEnd;
 }
 
 function nextProfile(dir: string, request: UiRequestBody): { profile: ReturnType<typeof parseEntityProfile>; changed: Map<string, string> } {
@@ -148,6 +157,7 @@ function nextProfile(dir: string, request: UiRequestBody): { profile: ReturnType
   const changed = changedTaxIds(existingIds, changes, body['stateTaxIds']);
   merged['stateTaxIds'] = applyTaxIdEdits(merged['stateTaxIds'] as Record<string, string>, existingIds, changes, body['stateTaxIds']);
   applyAccountingEdit(merged, raw, body);
+  applyFiscalEdit(merged, current.fiscalYearStart, body);
   syncTaxIdsEin(merged, ein);
   const profile = parseEntityProfile(merged);
   removeObsoleteRegistrations(profile, changed);
