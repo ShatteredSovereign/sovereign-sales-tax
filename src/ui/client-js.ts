@@ -1,5 +1,5 @@
-import { clientCompanyFieldsScript } from './client-company-fields.ts';
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
+import { clientCompanyFieldsScript } from './client-company-fields.ts';
 import { clientTaxIdsScript } from './client-tax-ids.ts';
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
 import { clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';

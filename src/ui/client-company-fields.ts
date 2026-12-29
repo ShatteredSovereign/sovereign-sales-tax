@@ -54,7 +54,7 @@ function companyControl(name, value, data) {
     fiscalYearStart: () => companyFiscalControl(value),
   };
   if (Object.prototype.hasOwnProperty.call(controls, name)) return controls[name]();
-  const placeholders = { legalName: 'Enter the company or business name', ein: 'Optional, e.g. 12-3456789',
+  const placeholders = { legalName: 'Enter the company or business name', ein: 'Optional, 9 digits',
     address: 'Street, city, state, ZIP code' };
   const input = el('input', { name, value, placeholder: placeholders[name] || '' });
   input.value = value;
