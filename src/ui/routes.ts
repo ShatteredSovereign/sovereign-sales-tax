@@ -1,5 +1,5 @@
-import { CPA_PRESENTATION_CSS, CPA_PRESENTATION_JS } from './cpa-presentation.ts';
 /** HTTP route dispatch for the local sales-tax UI. */
+import { CPA_PRESENTATION_CSS, CPA_PRESENTATION_JS } from './cpa-presentation.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SalesTaxError } from '../core/errors.ts';
 import { addCertPayload, listCertsPayload, verifyCertPayload } from './api-certs.ts';

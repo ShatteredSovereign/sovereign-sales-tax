@@ -1,4 +1,3 @@
-import type { EntityProfile } from '../profile/types.ts';
 /** Company profile load/save handlers for sst ui. */
 import { formatProfileAddress } from '../profile/address-format.ts';
 import { isMaskedAccountPlaceholder, isMaskedEinPlaceholder } from '../profile/mask.ts';
@@ -9,8 +8,7 @@ import { emptyEntityProfile, parseEntityProfile } from '../profile/schema.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
 import { ensureUiStore } from './workspace.ts';
-import { applyTaxIdEdits, changedTaxIds, readTaxIdChanges, removeObsoleteRegistrations, removeObsoleteStoreRegistrations, withoutTaxIdChanges } from './tax-id-edits.ts';
-import { listLouisianaParishes, listStateRates } from '../rates/lookup.ts';
+import { applyTaxIdEdits, changedTaxIds, readTaxIdChanges, removeObsoleteRegistrations, removeObsoleteStoreRegistrations, withoutTaxIdChanges, taxIdJurisdictions } from './tax-id-edits.ts';
 
 function asString(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
@@ -63,10 +61,7 @@ export function readProfilePayload(dir: string): unknown {
     clientName: ctx.store.clientName,
     taxYear: ctx.store.taxYear,
     registrations: maskRegistrations(ctx.store.registrations),
-    taxIdJurisdictions: {
-      states: listStateRates().map((r) => ({ key: r.state, name: r.name })),
-      parishes: listLouisianaParishes().map((r) => ({ key: 'LA:' + r.slug, name: r.name, slug: r.slug })),
-    },
+    taxIdJurisdictions: taxIdJurisdictions(),
   };
 }
 
@@ -131,7 +126,7 @@ function applyAccountingEdit(merged: Record<string, unknown>, raw: Record<string
   }
 }
 
-function nextProfile(dir: string, request: UiRequestBody): { profile: EntityProfile; changed: Map<string, string> } {
+function nextProfile(dir: string, request: UiRequestBody): { profile: ReturnType<typeof parseEntityProfile>; changed: Map<string, string> } {
   const body = withoutTaxIdChanges(request);
   const changes = readTaxIdChanges(request['taxIdChanges']);
   const current = loadEntityProfileIfPresent(dir)
