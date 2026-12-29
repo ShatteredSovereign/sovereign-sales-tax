@@ -36,6 +36,14 @@ const BASE = [
   '.panel-subheading{padding-top:16px;border-top:1px solid var(--border)}',
   '.grid>*{min-width:0}',
   '.hint{color:var(--muted);font-size:.8rem}',
+  '.tax-id-editor{margin-top:20px}',
+  '.tax-id-editor h3{font-size:.9rem;margin:0 0 10px}',
+  '.tax-id-table{table-layout:fixed}',
+  '.tax-id-jurisdiction{width:43%}.tax-id-number{width:43%}.tax-id-action{width:14%}',
+  '.tax-id-table td{vertical-align:middle}',
+  '.tax-id-table button{width:100%;padding:8px 4px}',
+  '.tax-id-add{margin-top:10px}',
+  '.tax-id-editor [hidden]{display:none}',
 ].join('\n');
 
 /** Full CSS served at /app.css. */

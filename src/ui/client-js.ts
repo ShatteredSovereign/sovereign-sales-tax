@@ -1,4 +1,5 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
+import { clientTaxIdsScript } from './client-tax-ids.ts';
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
 import { clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
 
@@ -35,8 +36,9 @@ function showPanelError(id, err) {
   const panel = $('panel-' + id);
   if (!panel) return;
   panel.replaceChildren();
-  panel.appendChild(el('h2', {}, id));
-  panel.appendChild(el('p', { class: 'danger' }, err instanceof Error ? err.message : String(err)));
+  const titles = new Map([['company', 'Company & Nexus Setup'], ['rates', 'Rate Lookup'], ['certs', 'Exemption Certificates'], ['returns', 'Return Prep & GL Remittance'], ['license', 'License & Updates']]);
+  panel.appendChild(el('h2', {}, titles.get(id) || 'Sales Tax'));
+  panel.appendChild(el('p', { class: 'danger', role: 'alert' }, 'This section could not be loaded. Select the tab again to retry.'));
 }
 async function renderTab(id, renderer) {
   try { await renderer(); }
@@ -100,10 +102,7 @@ function companyFormScript(): string {
     grid.appendChild(box);
   });
   form.appendChild(grid);
-  form.appendChild(el('label', {}, 'State / parish tax IDs (JSON object)'));
-  const ids = el('textarea', { name: 'stateTaxIds' });
-  ids.value = JSON.stringify(p.stateTaxIds || {}, null, 2);
-  form.appendChild(ids);
+  const taxIdEditor = createTaxIdEditor(form, p.stateTaxIds || {}, data.taxIdJurisdictions);
   const actions = el('div', { class: 'form-actions' });
   actions.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Save company profile'));
   form.appendChild(actions);
@@ -114,23 +113,34 @@ function companySaveScript(): string {
   return `
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    let stateTaxIds = {};
-    try { stateTaxIds = JSON.parse(field(form, 'stateTaxIds') || '{}'); } catch (err) { alert('Tax IDs must be JSON'); return; }
-    await api('/api/profile', { method: 'POST', body: JSON.stringify({
-      companyId: field(form, 'companyId'), legalName: field(form, 'legalName'), entityType: field(form, 'entityType'),
-      ein: field(form, 'ein'), state: field(form, 'state'), fiscalYearStart: field(form, 'fiscalYearStart'),
-      accountingBasis: field(form, 'accountingBasis'), address: field(form, 'address'), stateTaxIds,
-    })});
-    await renderCompany();
+    const taxIds = taxIdEditor.read();
+    if (!taxIds) return;
+    const save = form.querySelector('button[type="submit"]');
+    save.disabled = true;
+    try {
+      await api('/api/profile', { method: 'POST', body: JSON.stringify({
+        companyId: field(form, 'companyId'), legalName: field(form, 'legalName'), entityType: field(form, 'entityType'),
+        ein: field(form, 'ein'), state: field(form, 'state'), fiscalYearStart: field(form, 'fiscalYearStart'),
+        accountingBasis: field(form, 'accountingBasis'), address: field(form, 'address'),
+        stateTaxIds: taxIds.stateTaxIds, taxIdChanges: taxIds.taxIdChanges,
+      })});
+      await renderCompany();
+      const notice = el('p', { class: 'ok', role: 'status' }, 'Company profile saved.');
+      $('panel-company').querySelector('h2').after(notice);
+    } catch (err) {
+      taxIdEditor.showError('The company profile could not be saved. Check the company details and tax IDs, then try again.');
+    } finally {
+      save.disabled = false;
+    }
   });
   panel.appendChild(form);
   const nexus = await api('/api/nexus');
   panel.appendChild(el('h2', { class: 'panel-subheading' }, '50-state nexus tracker'));
   panel.appendChild(table(['State', 'Name', 'Tax ID', 'Status', 'Sales'],
-    (nexus.states || []).map((row) => [row.state, row.name, row.taxId, row.status, formatUsd(row.salesCents)])));
+    (nexus.states || []).map((row) => [row.state, row.name, row.taxId, taxIdNexusLabel(row.status), formatUsd(row.salesCents)])));
   panel.appendChild(el('h2', {}, 'Louisiana parish tracker'));
-  panel.appendChild(table(['Parish', 'Name', 'Tax ID'],
-    (nexus.parishes || []).map((row) => [row.slug, row.name, row.taxId])));
+  panel.appendChild(table(['Parish', 'State', 'Tax ID'],
+    (nexus.parishes || []).map((row) => [row.name, 'Louisiana', row.taxId])));
 `;
 }
 
@@ -151,6 +161,7 @@ ${companySaveScript()}
 export function renderClientScript(): string {
   return [
     clientCoreScript(),
+    clientTaxIdsScript(),
     clientCompanyScript(),
     clientRatesScript(),
     clientCertsScript(),

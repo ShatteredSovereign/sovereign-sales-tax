@@ -207,7 +207,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
             'Company &amp; Nexus Setup', 'Rate Lookup', 'Exemption Certificates',
             'Return Prep &amp; GL Remittance', 'License &amp; Updates',
             '50-state nexus tracker', 'Look up rate', 'Add certificate', 'Prepare return',
-            EMBEDDED_LICENSE_PUBLIC_KEY,
+            'Licenses are checked on this computer.',
           ]) {
             assert.equal(dom.includes(needle), true, needle);
           }

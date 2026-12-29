@@ -8,6 +8,7 @@ import { emptyEntityProfile, parseEntityProfile } from '../profile/schema.ts';
 import { loadClientStore, saveClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
 import { ensureUiStore } from './workspace.ts';
+import { applyTaxIdEdits, changedTaxIds, readTaxIdChanges, removeObsoleteRegistrations, removeObsoleteStoreRegistrations, withoutTaxIdChanges, taxIdJurisdictions } from './tax-id-edits.ts';
 
 function asString(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
@@ -60,6 +61,7 @@ export function readProfilePayload(dir: string): unknown {
     clientName: ctx.store.clientName,
     taxYear: ctx.store.taxYear,
     registrations: maskRegistrations(ctx.store.registrations),
+    taxIdJurisdictions: taxIdJurisdictions(),
   };
 }
 
@@ -124,7 +126,9 @@ function applyAccountingEdit(merged: Record<string, unknown>, raw: Record<string
   }
 }
 
-function nextProfile(dir: string, body: UiRequestBody) {
+function nextProfile(dir: string, request: UiRequestBody): { profile: ReturnType<typeof parseEntityProfile>; changed: Map<string, string> } {
+  const body = withoutTaxIdChanges(request);
+  const changes = readTaxIdChanges(request['taxIdChanges']);
   const current = loadEntityProfileIfPresent(dir)
     ?? emptyEntityProfile({ companyId: asString(body['companyId'], 'COMPANY'), legalName: asString(body['legalName'], '') });
   const raw = loadRawEntityProfileIfPresent(dir);
@@ -140,18 +144,24 @@ function nextProfile(dir: string, body: UiRequestBody) {
     stateTaxIds: mergeIdMap(body['stateTaxIds'], rawIdMap(base['stateTaxIds'], current.stateTaxIds)),
     payrollAccountIds: mergeIdMap(body['payrollAccountIds'], rawIdMap(base['payrollAccountIds'], current.payrollAccountIds)),
   };
+  const existingIds = rawIdMap(base['stateTaxIds'], current.stateTaxIds);
+  const changed = changedTaxIds(existingIds, changes, body['stateTaxIds']);
+  merged['stateTaxIds'] = applyTaxIdEdits(merged['stateTaxIds'] as Record<string, string>, existingIds, changes, body['stateTaxIds']);
   applyAccountingEdit(merged, raw, body);
   syncTaxIdsEin(merged, ein);
-  return parseEntityProfile(merged);
+  const profile = parseEntityProfile(merged);
+  removeObsoleteRegistrations(profile, changed);
+  return { profile, changed };
 }
 
 /** Saves entity-profile.json and prefills the client store. */
 export function writeProfilePayload(dir: string, body: UiRequestBody): unknown {
   const ctx = ensureUiStore(dir);
-  const profile = nextProfile(dir, body);
+  const { profile, changed } = nextProfile(dir, body);
   saveEntityProfile(dir, profile);
   const store = loadClientStore(ctx.storeDir, ctx.store.clientId);
   applyProfileToStore(store, profile);
+  removeObsoleteStoreRegistrations(store, profile, changed);
   saveClientStore(ctx.storeDir, store);
   return readProfilePayload(dir);
 }
