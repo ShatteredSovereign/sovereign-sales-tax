@@ -68,13 +68,14 @@ export interface ClientRegistration {
   readonly [extra: string]: unknown;
 }
 
-/** Immutable filed return snapshot. */
+/** Saved return snapshot. Drafts stay editable; filed returns are immutable. */
 export interface FiledReturn {
   readonly periodKey: string;
   readonly taxYear: number;
   readonly frequency: FilingFrequency;
   readonly filedAt: string;
-  readonly immutable: true;
+  readonly immutable: boolean;
+  readonly status?: 'draft' | 'filed';
   readonly worksheet: unknown;
   readonly [extra: string]: unknown;
 }

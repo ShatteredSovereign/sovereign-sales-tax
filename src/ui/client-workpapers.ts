@@ -1,7 +1,7 @@
-/** Browser scripts for returns and rate lookup. Served at /app.js. */
-const RETURNS_PANEL_TITLE = 'Return Prep & GL Remittance';
+/** Browser scripts for returns, rate lookup, and display formatting. */
+export { clientReturnsScript, returnsPanelTitle } from './client-returns.ts';
 
-/** Browser helpers that format addresses and integer cents for display. */
+/** Browser helpers that format addresses, dollars, and tax rates for display. */
 export function clientFormatScript(): string {
   return `
 function formatAddress(address) {
@@ -24,19 +24,59 @@ function formatUsd(cents) {
   const grouped = String(Math.floor(abs / 100)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
   return sign + '$' + grouped + '.' + String(abs % 100).padStart(2, '0');
 }
+function formatRate(ppm) {
+  const n = Number(ppm);
+  if (!Number.isFinite(n) || n < 0) return '0.00%';
+  const whole = Math.floor(n / 10000);
+  let frac = String(Math.trunc(n) % 10000).padStart(4, '0');
+  while (frac.length > 2 && frac.endsWith('0')) frac = frac.slice(0, -1);
+  return String(whole) + '.' + frac + '%';
+}
+function parishLabel(slug) {
+  const text = String(slug || '').trim();
+  if (!text) return '';
+  return text.split(/[-_\\s]+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+}
 `;
 }
 
-/** Browser script for LA parish and 50-state rate lookup. */
-export function clientRatesScript(): string {
+/** Browser helpers for filing-location and filing-period choices. */
+export function clientChoiceScript(): string {
   return `
-async function renderRates() {
-  const panel = $('panel-rates');
-  panel.replaceChildren();
-  panel.appendChild(el('h2', {}, 'Rate Lookup'));
+function locationLabel(code, name) {
+  const id = String(code || '').trim();
+  const label = String(name || '').trim();
+  if (label && id) return label + ' (' + id + ')';
+  return label || id;
+}
+async function fillLocationSelect(select, parish, preferred) {
+  select.replaceChildren();
+  select.appendChild(el('option', { value: '' }, 'Choose a filing location'));
+  if (!String(parish || '').trim()) return;
+  const data = await api('/api/locations?parish=' + encodeURIComponent(parish));
+  (data.locations || []).forEach((row) => select.appendChild(el('option', { value: row.code }, locationLabel(row.code, row.name))));
+  const pick = preferred || data.suggestedCode || '';
+  if (pick) select.value = pick;
+}
+function periodChoices(frequency) {
+  if (frequency === 'quarterly') return [['1', 'First quarter'], ['2', 'Second quarter'], ['3', 'Third quarter'], ['4', 'Fourth quarter']];
+  if (frequency === 'annual') return [['1', 'Full year']];
+  return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((name, i) => [String(i + 1), name]);
+}
+function fillPeriodSelect(select, frequency, current) {
+  const choices = periodChoices(frequency);
+  select.replaceChildren();
+  choices.forEach(([value, label]) => select.appendChild(el('option', { value }, label)));
+  select.value = choices.some(([value]) => value === current) ? current : choices[0][0];
+}
+`;
+}
+
+function rateFormScript(): string {
+  return `
   const form = el('form');
   const grid = el('div', { class: 'grid' });
-  [['state','State','LA'],['parish','Parish or city','calcasieu'],['date','Date','2026-06-15'],['domicile','Domicile code','']].forEach(([name, label, value]) => {
+  [['state','State','LA'],['parish','Parish or city','calcasieu'],['date','Date','2026-06-15']].forEach(([name, label, value]) => {
     const box = el('div');
     box.appendChild(el('label', {}, label));
     const input = el('input', { name, value });
@@ -45,110 +85,70 @@ async function renderRates() {
     grid.appendChild(box);
   });
   form.appendChild(grid);
-  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Look up rate'));
-  const out = el('pre', { class: 'hint' });
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const params = new URLSearchParams({
-      state: field(form, 'state'), parish: field(form, 'parish'),
-      date: field(form, 'date'), domicile: field(form, 'domicile'),
-    });
-    const rate = await api('/api/rate?' + params.toString());
-    out.textContent = [
-      rate.state + (rate.parish ? ' / ' + rate.parish : ''),
-      'Domicile: ' + (rate.domicileName || rate.domicileCode || 'n/a'),
-      'State ppm: ' + String(rate.stateRatePpm),
-      'Local ppm: ' + String(rate.localRatePpm),
-      'Combined ppm: ' + String(rate.combinedRatePpm),
-    ].join('\\n');
-  });
-  panel.appendChild(form);
-  panel.appendChild(out);
-}
+  const locationBox = el('div', { class: 'location-choice' });
+  locationBox.appendChild(el('label', {}, 'Filing location'));
+  const locationSelect = el('select', { name: 'domicile' });
+  locationBox.appendChild(locationSelect);
+  form.appendChild(locationBox);
+  const lookupActions = el('div', { class: 'form-actions' });
+  lookupActions.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Look up rate'));
+  form.appendChild(lookupActions);
 `;
 }
 
-/** Title shown on the return-prep panel. */
-export function returnsPanelTitle(): string {
-  return RETURNS_PANEL_TITLE;
-}
-
-function returnsFormScript(): string {
+function ratePaintScript(): string {
   return `
-  const form = el('form');
-  const grid = el('div', { class: 'grid' });
-  [['year','Tax year'],['period','Period'],['frequency','Frequency'],['state','State']].forEach(([name, label]) => {
-    const box = el('div');
-    box.appendChild(el('label', {}, label));
-    box.appendChild(el('input', { name, value: name === 'year' ? String(new Date().getUTCFullYear()) : name === 'period' ? '1' : name === 'frequency' ? 'monthly' : name === 'state' ? 'LA' : '' }));
-    grid.appendChild(box);
-  });
-  form.appendChild(grid);
-  form.appendChild(el('label', {}, 'Sales JSON or CSV'));
-  form.appendChild(el('textarea', { name: 'salesText' }));
-  form.appendChild(el('label', {}, 'Purchases JSON or CSV'));
-  form.appendChild(el('textarea', { name: 'purchasesText' }));
-  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Prepare return'));
-  const out = el('div');
-`;
-}
-
-function returnsSubmitScript(): string {
-  return `
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const result = await api('/api/returns/prep', { method: 'POST', body: JSON.stringify({
-      year: field(form, 'year'), period: field(form, 'period'), frequency: field(form, 'frequency'),
-      state: field(form, 'state'), salesText: field(form, 'salesText'), purchasesText: field(form, 'purchasesText'),
-    })});
-    lastSalesText = field(form, 'salesText');
-    lastPurchasesText = field(form, 'purchasesText');
-    lastReturn = result;
-    paintReturnResult(out, result);
-  });
-  panel.appendChild(form);
-  panel.appendChild(out);
-`;
-}
-
-/** Browser script for return prep and GL remittance. */
-export function clientReturnsScript(): string {
-  return `
-let lastReturn = null;
-let lastSalesText = '';
-let lastPurchasesText = '';
-function paintReturnResult(out, result) {
+function paintRate(out, rate) {
   out.replaceChildren();
-  const ws = result.r1029 || {};
-  out.appendChild(el('p', {}, 'Form ' + (ws.form || '') + ' net due ' + formatUsd(ws.netDueCents || 0)));
-  if (result.parishEfile) out.appendChild(el('p', {}, 'Parish E-File local net due ' + formatUsd(result.parishEfile.localNetDueCents || 0)));
-  const lines = (result.gl && result.gl.lines) || [];
-  out.appendChild(table(['Account', 'Debit', 'Credit', 'Memo'], lines.map((ln) => [ln.account, formatUsd(ln.debitCents), formatUsd(ln.creditCents), ln.memo])));
-  const balanced = result.gl && result.gl.totalDebitCents === result.gl.totalCreditCents;
-  out.appendChild(el('p', { class: balanced ? 'ok' : 'danger' }, balanced ? 'GL journal balanced (1000/2150/2155/2160/4190/4900).' : 'GL journal out of balance.'));
-  const jsonBtn = el('button', { type: 'button' }, 'Download JSON');
-  const csvBtn = el('button', { type: 'button' }, 'Download CSV');
-  jsonBtn.addEventListener('click', () => download('return.json', JSON.stringify(result.json, null, 2), 'application/json'));
-  csvBtn.addEventListener('click', () => download('return.csv', result.csv || '', 'text/csv'));
-  out.appendChild(jsonBtn);
-  out.appendChild(csvBtn);
+  const place = rate.state + (rate.parish ? ' / ' + parishLabel(rate.parish) : '');
+  out.appendChild(el('p', {}, place));
+  out.appendChild(el('p', {}, 'Filing location: ' + locationLabel(rate.domicileCode, rate.domicileName)));
+  out.appendChild(table(['Component', 'Percent'], [
+    ['State', formatRate(rate.stateRatePpm)],
+    ['Local', formatRate(rate.localRatePpm)],
+    ['Combined', formatRate(rate.combinedRatePpm)],
+  ]));
 }
-async function renderReturns() {
-  const panel = $('panel-returns');
+`;
+}
+
+/** Browser script for LA parish and 50-state rate lookup. */
+export function clientRatesScript(): string {
+  return `${ratePaintScript()}
+async function renderRates() {
+  const panel = $('panel-rates');
   panel.replaceChildren();
-  panel.appendChild(el('h2', {}, '${RETURNS_PANEL_TITLE}'));
-${returnsFormScript()}
-${returnsSubmitScript()}
-  if (lastSalesText) form.elements.salesText.value = lastSalesText;
-  if (lastPurchasesText) form.elements.purchasesText.value = lastPurchasesText;
-  if (lastReturn) paintReturnResult(out, lastReturn);
-}
-function download(name, text, type) {
-  const blob = new Blob([text], { type });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
+  panel.appendChild(el('h2', {}, 'Rate Lookup'));
+${rateFormScript()}
+  const out = el('div', { class: 'rate-result' });
+  const refreshLocations = async () => {
+    try { await fillLocationSelect(form.elements.domicile, field(form, 'parish'), ''); }
+    catch (err) {
+      out.replaceChildren();
+      out.appendChild(el('p', { class: 'danger', role: 'alert' }, err instanceof Error ? err.message : 'Filing locations could not be loaded.'));
+    }
+  };
+  form.elements.parish.addEventListener('change', refreshLocations);
+  form.elements.state.addEventListener('change', refreshLocations);
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      if (field(form, 'state').toUpperCase() === 'LA' && !field(form, 'domicile')) {
+        throw new Error('Choose a filing location before looking up the rate.');
+      }
+      const params = new URLSearchParams({
+        state: field(form, 'state'), parish: field(form, 'parish'),
+        date: field(form, 'date'), domicile: field(form, 'domicile'),
+      });
+      paintRate(out, await api('/api/rate?' + params.toString()));
+    } catch (err) {
+      out.replaceChildren();
+      out.appendChild(el('p', { class: 'danger', role: 'alert' }, err instanceof Error ? err.message : 'The rate could not be looked up.'));
+    }
+  });
+  panel.appendChild(form);
+  panel.appendChild(out);
+  await refreshLocations();
 }
 `;
 }

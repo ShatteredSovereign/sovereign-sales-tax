@@ -15,9 +15,9 @@ function rule(css: string, selector: string): string {
 describe('sales tax form spacing', () => {
   it('places the save action in its own row and separates it from the next heading', () => {
     const css = renderStylesheet();
-    assert.ok(rule(css, '.form-actions').includes('margin-top:12px'));
+    assert.ok(rule(css, '.form-actions').includes('margin-top:16px'));
     assert.ok(rule(css, '.panel form').includes('margin-bottom:20px'));
-    assert.ok(rule(css, '.panel-subheading').includes('padding-top:16px'));
+    assert.ok(rule(css, '.panel-subheading').includes('padding-top:20px'));
     const client = readFileSync(new URL('../src/ui/client-js.ts', import.meta.url), 'utf8');
     assert.ok(client.includes("const actions = el('div', { class: 'form-actions' });"));
     assert.ok(client.includes('Save company profile'));

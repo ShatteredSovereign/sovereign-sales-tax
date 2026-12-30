@@ -1,6 +1,8 @@
 /** Public return-preparation API. */
 export { prepareReturn } from './prepare.ts';
 export type { PrepareReturnInput } from './prepare.ts';
+export { listSavedReturns, saveDraftReturn } from './save.ts';
+export type { SavedReturnSummary } from './save.ts';
 export { toParishEfileWorksheet, worksheetToCsv, worksheetToMarkdown } from './worksheets.ts';
 export {
   computeVendorCompensation,

@@ -184,7 +184,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
         assert.equal(requestMethod({}), 'GET');
         assert.equal(requestMethod({ method: '  ' }), 'GET');
         const html = await (await fetch(url)).text();
-        for (const tab of ['Company &amp; Nexus', 'Rate Lookup', 'Exemption Certificates', 'Return Prep &amp; GL', 'License &amp; Updates']) {
+        for (const tab of ['Company &amp; Nexus', 'Rate Lookup', 'Exemption Certificates', 'Prepare return', 'License &amp; Updates']) {
           assert.match(html, new RegExp(tab));
         }
         for (const panel of ['panel-company', 'panel-rates', 'panel-certs', 'panel-returns', 'panel-license']) {
@@ -205,7 +205,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
         if (dom !== undefined) {
           for (const needle of [
             'Company &amp; Nexus Setup', 'Rate Lookup', 'Exemption Certificates',
-            'Return Prep &amp; GL Remittance', 'License &amp; Updates',
+            'Prepare return', 'License &amp; Updates',
             '50-state nexus tracker', 'Look up rate', 'Add certificate', 'Prepare return',
             'Licenses are checked on this computer.',
           ]) {
@@ -224,7 +224,9 @@ describe('fresh-buyer P0/P1 blockers', () => {
         assert.equal(rate.parish, 'calcasieu');
         assert.equal(rate.domicileCode, '1001');
         assert.equal(rate.localRatePpm, 57_500);
-        const calcasieu = await (await fetch(new URL('/api/rate?state=LA&parish=calcasieu&date=2026-06-15', url))).json() as { combinedRatePpm: number };
+        const calcasieuBare = await fetch(new URL('/api/rate?state=LA&parish=calcasieu&date=2026-06-15', url));
+        assert.equal(calcasieuBare.status, 400);
+        const calcasieu = await (await fetch(new URL('/api/rate?state=LA&parish=calcasieu&domicile=1008&date=2026-06-15', url))).json() as { combinedRatePpm: number };
         assert.equal(calcasieu.combinedRatePpm, 107_500);
         const texas = await (await fetch(new URL('/api/rate?state=TX&date=2026-06-15', url))).json() as { state: string };
         assert.equal(texas.state, 'TX');
@@ -246,7 +248,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
           headers: { 'content-type': 'application/json', 'x-sovereign-csrf': csrf, origin: new URL(url).origin },
           body: JSON.stringify({
             year: 2026, period: 1, frequency: 'monthly', state: 'LA',
-            salesText: 'state,parish,taxable_sales,date\nLA,calcasieu,31150.00,2026-01-10\n',
+            salesText: 'state,parish,domicile,taxable_sales,date\nLA,calcasieu,1008,31150.00,2026-01-10\n',
           }),
         });
         assert.equal(prep.status, 200);
@@ -274,7 +276,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
           headers: { 'content-type': 'application/json', 'x-sovereign-csrf': csrf, origin: new URL(url).origin },
           body: JSON.stringify({
             year: 2026, period: 1, frequency: 'monthly', state: 'LA',
-            salesText: JSON.stringify([{ state: 'la', parish: 'calcasieu', amount: 100, date: '2026-01-11' }]),
+            salesText: JSON.stringify([{ state: 'la', parish: 'calcasieu', domicile: '1008', amount: 100, date: '2026-01-11' }]),
           }),
         });
         assert.equal(aliasNexusDirSales.status, 200);

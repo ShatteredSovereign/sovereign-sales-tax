@@ -4,7 +4,7 @@ import { checkForUpdate, isNewerVersion } from '../src/cli/check-update.ts';
 import { canonicalEqual, canonicalJson } from '../src/core/canonical.ts';
 import { isCurrentPackageVersion, packageBanner, tableReleaseLabel } from '../src/version.ts';
 import { addCalendarMonths, isIsoDate } from '../src/core/dates.ts';
-import { encodeCsv, formatCents, percentToPpm } from '../src/core/money.ts';
+import { encodeCsv, formatCents, percentToPpm, ppmToPercent } from '../src/core/money.ts';
 import { evaluateExemption } from '../src/certificates/evaluate.ts';
 import { evaluateNexusState } from '../src/nexus/evaluate.ts';
 import { computeVendorCompensation, LA_STATE_VENDOR_COMP, monthsForFrequency } from '../src/returns/vendor-comp.ts';
@@ -17,6 +17,10 @@ describe('core money, dates, canonical, and update helpers', () => {
     assert.equal(formatCents(-5), '-0.05');
     assert.equal(percentToPpm('5.00'), 50_000);
     assert.equal(percentToPpm('6.875'), 68_750);
+    assert.equal(ppmToPercent(50_000), '5.00%');
+    assert.equal(ppmToPercent(107_500), '10.75%');
+    assert.equal(ppmToPercent(68_750), '6.875%');
+    assert.equal(ppmToPercent(0), '0.00%');
     assert.match(encodeCsv([['=1+1', 'a,b']]), /'=1\+1/);
   });
 

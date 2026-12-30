@@ -1,7 +1,7 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
 import { clientCompanyFieldsScript, clientTaxIdsScript } from './client-tax-ids.ts';
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
-import { clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
+import { clientChoiceScript, clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
 
 function clientDomHelpers(): string {
   return `
@@ -36,7 +36,7 @@ function showPanelError(id, err) {
   const panel = $('panel-' + id);
   if (!panel) return;
   panel.replaceChildren();
-  const titles = new Map([['company', 'Company & Nexus Setup'], ['rates', 'Rate Lookup'], ['certs', 'Exemption Certificates'], ['returns', 'Return Prep & GL Remittance'], ['license', 'License & Updates']]);
+  const titles = new Map([['company', 'Company & Nexus Setup'], ['rates', 'Rate Lookup'], ['certs', 'Exemption Certificates'], ['returns', 'Prepare return'], ['license', 'License & Updates']]);
   panel.appendChild(el('h2', {}, titles.get(id) || 'Sales Tax'));
   panel.appendChild(el('p', { class: 'danger', role: 'alert' }, 'This section could not be loaded. Select the tab again to retry.'));
 }
@@ -55,17 +55,25 @@ document.querySelectorAll('nav button').forEach((btn) => btn.addEventListener('c
 
 function clientTableHelper(): string {
   return `
+function numericCell(value) {
+  return /^\\s*(?:[-−+]?\\$\\s*[-−]?[\\d,]+(?:\\.\\d+)?|\\(\\s*\\$?\\s*[\\d,]+(?:\\.\\d+)?\\s*\\)|[-−]?\\d+(?:\\.\\d+)?\\s*%)\\s*$/.test(String(value));
+}
 function table(headers, rows) {
   const wrap = el('div', { class: 'table-wrap' });
   const tbl = el('table');
+  const head = el('thead');
   const hr = el('tr');
-  headers.forEach((h) => hr.appendChild(el('th', {}, h)));
-  tbl.appendChild(hr);
+  const numeric = headers.map((h, i) => /^(amount|percent|debit|credit|taxable sales|local tax|state tax|sales|exempt|tax paid|state net due|parish net due)$/i.test(h) || (rows.length > 0 && rows.every((row) => numericCell(row[i]))));
+  headers.forEach((h, i) => hr.appendChild(el('th', numeric[i] ? { class: 'num', scope: 'col' } : { scope: 'col' }, h)));
+  head.appendChild(hr);
+  tbl.appendChild(head);
+  const body = el('tbody');
   rows.forEach((row) => {
     const tr = el('tr');
-    row.forEach((cell) => tr.appendChild(el('td', {}, String(cell))));
-    tbl.appendChild(tr);
+    row.forEach((cell, i) => tr.appendChild(el('td', numeric[i] ? { class: 'num' } : {}, String(cell))));
+    body.appendChild(tr);
   });
+  tbl.appendChild(body);
   wrap.appendChild(tbl);
   return wrap;
 }
@@ -74,7 +82,7 @@ function table(headers, rows) {
 
 /** Concatenates the shared browser helpers served at /app.js. */
 export function clientCoreScript(): string {
-  return `${clientDomHelpers()}${clientApiHelpers()}${clientFormatScript()}${clientTableHelper()}`;
+  return `${clientDomHelpers()}${clientApiHelpers()}${clientFormatScript()}${clientChoiceScript()}${clientTableHelper()}`;
 }
 
 function companyFormScript(): string {
@@ -168,7 +176,23 @@ export function renderClientScript(): string {
 
 function clientBootScript(): string {
   return `
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const toggle = $('theme-toggle');
+  if (toggle) toggle.textContent = theme === 'light' ? 'Dark theme' : 'Light theme';
+  try { localStorage.setItem('sst-theme', theme); } catch (_) { /* fail-open-ok: theme preference is optional */ }
+}
+function bootTheme() {
+  let theme = 'dark';
+  try { theme = localStorage.getItem('sst-theme') || theme; } catch (_) { /* fail-open-ok: theme preference is optional */ }
+  applyTheme(theme === 'light' ? 'light' : 'dark');
+  const toggle = $('theme-toggle');
+  if (toggle) toggle.addEventListener('click', () => {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+  });
+}
 async function boot() {
+  bootTheme();
   await renderTab('company', renderCompany);
   await renderTab('rates', renderRates);
   await renderTab('certs', renderCerts);

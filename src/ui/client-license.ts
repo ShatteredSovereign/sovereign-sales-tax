@@ -34,7 +34,7 @@ function certHandlersScript(): string {
       issuingState: field(form, 'issuingState'), purchasePurpose: field(form, 'purchasePurpose'),
       transactionDate: field(form, 'issueDate') || undefined,
     })});
-    out.textContent = result.code + (result.allowed ? ' allowed' : ' blocked');
+    out.textContent = certDecisionText(result);
   });
   panel.appendChild(form);
   selectCertRows(panel, form, data.certificates || []);
@@ -43,6 +43,20 @@ function certHandlersScript(): string {
 
 function certSelectScript(): string {
   return `
+function certDecisionText(result) {
+  const labels = new Map([
+    ['CERT_OK', 'This certificate can be used for the sale.'],
+    ['CERT_EXPIRED', 'This certificate has expired.'],
+    ['CERT_REVOKED', 'This certificate was revoked.'],
+    ['CERT_JURISDICTION_MISMATCH', 'This certificate is for a different state.'],
+    ['CERT_INVALID', 'This certificate is missing required information.'],
+    ['CERT_SCOPE_MISMATCH', 'This certificate does not cover this type of purchase.'],
+    ['CERT_PURPOSE_REQUIRED', 'Enter the purchase purpose before checking this certificate.'],
+    ['CERT_MISSING', 'No matching certificate was found.'],
+    ['CERT_NOT_YET_EFFECTIVE', 'This certificate is not in effect on that date.'],
+  ]);
+  return labels.get(result.code) || (result.allowed ? 'This certificate can be used for the sale.' : 'This certificate cannot be used for the sale.');
+}
 function fillCertForm(form, cert) {
   if (!cert) return;
   ['customerId','certificateNumber','issuingState','reasonCode','issueDate','expirationDate'].forEach((name) => {
@@ -76,7 +90,7 @@ async function renderCerts() {
   panel.appendChild(el('h2', {}, 'Exemption Certificates'));
   const data = await api('/api/certs');
   panel.appendChild(table(['ID', 'Customer', 'Number', 'State', 'Reason', 'Purpose', 'Issued', 'Expires', 'Status'],
-    (data.certificates || []).map((c) => [c.certificateId, c.customerId, c.certificateNumber, c.issuingState, c.reasonCode, c.purchasePurpose || c.type || '', c.issueDate || '', c.expirationDate || '', c.status])));
+    (data.certificates || []).map((c) => [c.certificateId, c.customerId, c.certificateNumber, c.issuingState, c.reasonCode, c.purchasePurpose || c.type || '', c.issueDate || '', c.expirationDate || '', c.status === 'active' ? 'Active' : c.status === 'expired' ? 'Expired' : c.status === 'revoked' ? 'Revoked' : c.status])));
 ${certFormScript()}
 ${certHandlersScript()}
 }
@@ -88,8 +102,8 @@ const LICENSE_STATUS_LABELS: readonly (readonly [string, string])[] = [
   ['tier', 'Tier'],
   ['licenseType', 'License type'],
   ['entitledThrough', 'Entitled through'],
-  ['productSku', 'SKU'],
-  ['keyFingerprint', 'Key fingerprint'],
+  ['productSku', 'License plan'],
+  ['keyFingerprint', 'License reference'],
 ];
 
 /** Field labels shown in the License & Updates panel. */

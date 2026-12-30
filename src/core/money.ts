@@ -6,6 +6,7 @@ import { fail } from './errors.ts';
 
 /** Parts-per-million rate scale: 1_000_000 = 100.000%. */
 export const RATE_SCALE_PPM = 1_000_000;
+const PPM_PER_PERCENT = 10_000;
 const CENTS_PER_DOLLAR = 100;
 const CENTS_PAD_WIDTH = 2;
 const HALF_DIVISOR = 2n;
@@ -120,6 +121,15 @@ export function percentToPpm(percent: string): number {
   if (!m) fail('INVALID_INPUT', `Invalid percent: ${percent}`);
   const whole = Number(m[1]);
   const frac = (m[2] ?? '').padEnd(4, '0');
-  const ppm = whole * 10_000 + Number(frac);
+  const ppm = whole * PPM_PER_PERCENT + Number(frac);
   return assertRatePpm(ppm, 'percent');
+}
+
+/** Formats integer ppm as a percent string (50000 -> "5.00%", 107500 -> "10.75%"). */
+export function ppmToPercent(ratePpm: number): string {
+  assertRatePpm(ratePpm, 'ratePpm');
+  const whole = Math.floor(ratePpm / PPM_PER_PERCENT);
+  let frac = String(ratePpm % PPM_PER_PERCENT).padStart(4, '0');
+  while (frac.length > 2 && frac.endsWith('0')) frac = frac.slice(0, -1);
+  return `${String(whole)}.${frac}%`;
 }

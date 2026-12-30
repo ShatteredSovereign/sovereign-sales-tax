@@ -4,9 +4,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SalesTaxError } from '../core/errors.ts';
 import { addCertPayload, listCertsPayload, verifyCertPayload } from './api-certs.ts';
 import { nexusPayload } from './api-nexus.ts';
-import { rateLookupPayload } from './api-rates.ts';
+import { parishLocationsPayload, rateLookupPayload } from './api-rates.ts';
 import { readProfilePayload, writeProfilePayload } from './api-profile.ts';
-import { prepReturnPayload } from './api-returns.ts';
+import { importUiIntake, listReturnsPayload, listSalesPayload, prepReturnPayload, saveReturnPayload } from './api-returns.ts';
 import { activateLicensePayload, checkUpdatePayload, licenseStatusPayload, whatsNewPayload } from './api-updates.ts';
 import {
   HTTP_BAD_REQUEST,
@@ -61,6 +61,8 @@ async function handlePost(req: IncomingMessage, res: ServerResponse, ctx: UiRout
     ['/api/certs', () => addCertPayload(ctx.dir, body)],
     ['/api/certs/verify', () => verifyCertPayload(ctx.dir, body)],
     ['/api/returns/prep', () => prepReturnPayload(ctx.dir, body)],
+    ['/api/returns/save', () => saveReturnPayload(ctx.dir, body)],
+    ['/api/sales/import', () => importUiIntake(ctx.dir, body)],
     ['/api/license/activate', () => activateLicensePayload(ctx.dir, body, ctx.licensePublicKey)],
   ]);
   const writer = writers.get(path);
@@ -78,7 +80,10 @@ function handleGet(req: IncomingMessage, res: ServerResponse, ctx: UiRouteContex
     ['/api/profile', () => { sendJson(res, HTTP_OK, readProfilePayload(ctx.dir)); }],
     ['/api/nexus', () => { sendJson(res, HTTP_OK, nexusPayload(ctx.dir, queryOf(req, 'as-of') ?? '2026-12-31')); }],
     ['/api/rate', () => { sendJson(res, HTTP_OK, rateLookupPayload(req)); }],
+    ['/api/locations', () => { sendJson(res, HTTP_OK, parishLocationsPayload(req)); }],
     ['/api/certs', () => { sendJson(res, HTTP_OK, listCertsPayload(ctx.dir)); }],
+    ['/api/sales', () => { sendJson(res, HTTP_OK, listSalesPayload(ctx.dir)); }],
+    ['/api/returns', () => { sendJson(res, HTTP_OK, listReturnsPayload(ctx.dir)); }],
     ['/api/updates', () => { sendJson(res, HTTP_OK, whatsNewPayload()); }],
     ['/api/license', () => { sendJson(res, HTTP_OK, licenseStatusPayload(ctx.dir, ctx.licensePublicKey)); }],
   ]);
