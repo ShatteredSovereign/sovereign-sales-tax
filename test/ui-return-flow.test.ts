@@ -11,9 +11,9 @@ import { startSalesTaxUiServer } from '../src/ui/server.ts';
 import { resolveRate } from '../src/rates/lookup.ts';
 
 const SALES_CSV = [
-  'saleId,date,destinationState,parish,amount',
-  'S1,2026-06-15,LA,calcasieu,100.00',
-  'S2,2026-06-20,LA,orleans,50.00',
+  'saleId,date,destinationState,parish,domicile,amount',
+  'S1,2026-06-15,LA,calcasieu,1008,100.00',
+  'S2,2026-06-20,LA,orleans,3600,50.00',
 ].join('\n');
 
 async function withUi(dir: string, fn: (url: string, csrf: string) => Promise<void>): Promise<void> {
@@ -68,6 +68,11 @@ describe('CPA display formatting and return flow', () => {
     assert.match(css, /data-theme="light"/);
     assert.match(css, /--link:/);
     assert.match(css, /max-width:1024px/);
+    assert.match(css, /journal-table/);
+    assert.match(css, /file-selector-button/);
+    assert.match(js, /Choose a filing location/);
+    assert.match(js, /fillPeriodSelect/);
+    assert.match(js, /June/);
   });
 
   it('imports sales, prepares a parish return, and saves the draft', async () => {
@@ -77,14 +82,14 @@ describe('CPA display formatting and return flow', () => {
         const empty = await post(url, csrf, '/api/sales/import', { salesText: '', purchasesText: '' });
         assert.equal(empty.status, 400);
         const imported = await post(url, csrf, '/api/sales/import', {
-          state: 'LA', parish: 'calcasieu', salesText: SALES_CSV,
+          state: 'LA', parish: 'calcasieu', domicile: '1008', salesText: SALES_CSV,
           purchasesText: 'purchaseId,date,destinationState,parish,amount,taxPaid\nP1,2026-06-18,LA,calcasieu,20.00,0\n',
         });
         const counts = await imported.json() as { importedSales: number; skippedSales: number };
         assert.equal(imported.status, 200);
         assert.equal(counts.importedSales, 2);
         const again = await post(url, csrf, '/api/sales/import', {
-          state: 'LA', parish: 'calcasieu', salesText: SALES_CSV,
+          state: 'LA', parish: 'calcasieu', domicile: '1008', salesText: SALES_CSV,
         });
         const skipped = await again.json() as { importedSales: number; skippedSales: number };
         assert.equal(skipped.importedSales, 0);
@@ -146,7 +151,12 @@ describe('CPA display formatting and return flow', () => {
       await withUi(dir, async (url, csrf) => {
         const bad = await post(url, csrf, '/api/sales/import', { salesText: 'not-a-sales-file' });
         assert.equal(bad.status, 400);
-        await post(url, csrf, '/api/sales/import', { state: 'LA', parish: 'calcasieu', salesText: SALES_CSV });
+        const missingLocation = await post(url, csrf, '/api/sales/import', {
+          state: 'LA', parish: 'calcasieu',
+          salesText: 'saleId,date,destinationState,parish,amount\nS1,2026-06-15,LA,calcasieu,100.00\n',
+        });
+        assert.equal(missingLocation.status, 400);
+        await post(url, csrf, '/api/sales/import', { state: 'LA', parish: 'calcasieu', domicile: '1008', salesText: SALES_CSV });
         await post(url, csrf, '/api/returns/save', {
           year: 2026, period: 6, frequency: 'monthly', state: 'LA', savedAt: '2026-07-01T00:00:00Z',
         });

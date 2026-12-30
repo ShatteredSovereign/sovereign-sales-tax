@@ -1,7 +1,7 @@
 /** Browser scripts for company setup and shared DOM helpers. Served at /app.js. */
 import { clientCompanyFieldsScript, clientTaxIdsScript } from './client-tax-ids.ts';
 import { clientCertsScript, clientUpdatesScript } from './client-license.ts';
-import { clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
+import { clientChoiceScript, clientFormatScript, clientRatesScript, clientReturnsScript } from './client-workpapers.ts';
 
 function clientDomHelpers(): string {
   return `
@@ -82,7 +82,7 @@ function table(headers, rows) {
 
 /** Concatenates the shared browser helpers served at /app.js. */
 export function clientCoreScript(): string {
-  return `${clientDomHelpers()}${clientApiHelpers()}${clientFormatScript()}${clientTableHelper()}`;
+  return `${clientDomHelpers()}${clientApiHelpers()}${clientFormatScript()}${clientChoiceScript()}${clientTableHelper()}`;
 }
 
 function companyFormScript(): string {

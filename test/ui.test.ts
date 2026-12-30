@@ -149,8 +149,8 @@ describe('sst ui loopback server', () => {
           headers: { 'content-type': 'application/json', 'x-sovereign-csrf': csrf, origin: new URL(url).origin },
           body: JSON.stringify({
             year: 2026, period: 1, frequency: 'monthly', state: 'LA',
-            salesText: JSON.stringify([{ saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu', amountCents: 100000 }]),
-            purchasesText: 'purchaseId,date,destinationState,parish,amountCents,taxPaidCents\nP1,2026-01-12,LA,orleans,20000,0\n',
+            salesText: JSON.stringify([{ saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu', domicile: '1008', amountCents: 100000 }]),
+            purchasesText: 'purchaseId,date,destinationState,parish,domicile,amountCents,taxPaidCents\nP1,2026-01-12,LA,orleans,3600,20000,0\n',
           }),
         });
         const payload = await prep.json() as {
@@ -168,8 +168,8 @@ describe('sst ui loopback server', () => {
           headers: { 'content-type': 'application/json', 'x-sovereign-csrf': csrf, origin: new URL(url).origin },
           body: JSON.stringify({
             year: 2026, period: 1, frequency: 'monthly', state: 'LA',
-            salesText: JSON.stringify([{ saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu', amountCents: 100000 }]),
-            purchasesText: 'purchaseId,date,destinationState,parish,amountCents,taxPaidCents\nP1,2026-01-12,LA,orleans,20000,0\n',
+            salesText: JSON.stringify([{ saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu', domicile: '1008', amountCents: 100000 }]),
+            purchasesText: 'purchaseId,date,destinationState,parish,domicile,amountCents,taxPaidCents\nP1,2026-01-12,LA,orleans,3600,20000,0\n',
           }),
         });
         const again = await prepAgain.json() as { r1029: { taxableSalesCents: number } };
@@ -340,7 +340,7 @@ describe('sst ui loopback server', () => {
           body: JSON.stringify({
             year: '2026', period: '1', frequency: 'quarterly', state: 'LA', timely: true,
             salesText: JSON.stringify([{
-              saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu',
+              saleId: 'S1', date: '2026-01-10', destinationState: 'LA', parish: 'calcasieu', domicile: '1008',
               amountCents: 100000, isMarketplaceFacilitator: true, isExemptResale: false,
             }]),
           }),

@@ -40,11 +40,43 @@ function parishLabel(slug) {
 `;
 }
 
+/** Browser helpers for filing-location and filing-period choices. */
+export function clientChoiceScript(): string {
+  return `
+function locationLabel(code, name) {
+  const id = String(code || '').trim();
+  const label = String(name || '').trim();
+  if (label && id) return label + ' (' + id + ')';
+  return label || id;
+}
+async function fillLocationSelect(select, parish, preferred) {
+  select.replaceChildren();
+  select.appendChild(el('option', { value: '' }, 'Choose a filing location'));
+  if (!String(parish || '').trim()) return;
+  const data = await api('/api/locations?parish=' + encodeURIComponent(parish));
+  (data.locations || []).forEach((row) => select.appendChild(el('option', { value: row.code }, locationLabel(row.code, row.name))));
+  const pick = preferred || data.suggestedCode || '';
+  if (pick) select.value = pick;
+}
+function periodChoices(frequency) {
+  if (frequency === 'quarterly') return [['1', 'First quarter'], ['2', 'Second quarter'], ['3', 'Third quarter'], ['4', 'Fourth quarter']];
+  if (frequency === 'annual') return [['1', 'Full year']];
+  return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((name, i) => [String(i + 1), name]);
+}
+function fillPeriodSelect(select, frequency, current) {
+  const choices = periodChoices(frequency);
+  select.replaceChildren();
+  choices.forEach(([value, label]) => select.appendChild(el('option', { value }, label)));
+  select.value = choices.some(([value]) => value === current) ? current : choices[0][0];
+}
+`;
+}
+
 function rateFormScript(): string {
   return `
   const form = el('form');
   const grid = el('div', { class: 'grid' });
-  [['state','State','LA'],['parish','Parish or city','calcasieu'],['date','Date','2026-06-15'],['domicile','Filing location code','']].forEach(([name, label, value]) => {
+  [['state','State','LA'],['parish','Parish or city','calcasieu'],['date','Date','2026-06-15']].forEach(([name, label, value]) => {
     const box = el('div');
     box.appendChild(el('label', {}, label));
     const input = el('input', { name, value });
@@ -53,7 +85,14 @@ function rateFormScript(): string {
     grid.appendChild(box);
   });
   form.appendChild(grid);
-  form.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Look up rate'));
+  const locationBox = el('div', { class: 'location-choice' });
+  locationBox.appendChild(el('label', {}, 'Filing location'));
+  const locationSelect = el('select', { name: 'domicile' });
+  locationBox.appendChild(locationSelect);
+  form.appendChild(locationBox);
+  const lookupActions = el('div', { class: 'form-actions' });
+  lookupActions.appendChild(el('button', { class: 'btn-accent', type: 'submit' }, 'Look up rate'));
+  form.appendChild(lookupActions);
 `;
 }
 
@@ -63,7 +102,7 @@ function paintRate(out, rate) {
   out.replaceChildren();
   const place = rate.state + (rate.parish ? ' / ' + parishLabel(rate.parish) : '');
   out.appendChild(el('p', {}, place));
-  out.appendChild(el('p', {}, 'Filing location: ' + (rate.domicileName || 'Parish default')));
+  out.appendChild(el('p', {}, 'Filing location: ' + locationLabel(rate.domicileCode, rate.domicileName)));
   out.appendChild(table(['Component', 'Percent'], [
     ['State', formatRate(rate.stateRatePpm)],
     ['Local', formatRate(rate.localRatePpm)],
@@ -82,9 +121,21 @@ async function renderRates() {
   panel.appendChild(el('h2', {}, 'Rate Lookup'));
 ${rateFormScript()}
   const out = el('div', { class: 'rate-result' });
+  const refreshLocations = async () => {
+    try { await fillLocationSelect(form.elements.domicile, field(form, 'parish'), ''); }
+    catch (err) {
+      out.replaceChildren();
+      out.appendChild(el('p', { class: 'danger', role: 'alert' }, err instanceof Error ? err.message : 'Filing locations could not be loaded.'));
+    }
+  };
+  form.elements.parish.addEventListener('change', refreshLocations);
+  form.elements.state.addEventListener('change', refreshLocations);
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
+      if (field(form, 'state').toUpperCase() === 'LA' && !field(form, 'domicile')) {
+        throw new Error('Choose a filing location before looking up the rate.');
+      }
       const params = new URLSearchParams({
         state: field(form, 'state'), parish: field(form, 'parish'),
         date: field(form, 'date'), domicile: field(form, 'domicile'),
@@ -97,6 +148,7 @@ ${rateFormScript()}
   });
   panel.appendChild(form);
   panel.appendChild(out);
+  await refreshLocations();
 }
 `;
 }

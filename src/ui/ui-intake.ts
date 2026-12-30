@@ -1,6 +1,7 @@
 /** Merge sales and purchases pasted or uploaded in the local UI. */
-import { fail } from '../core/errors.ts';
-import { withDefaultDomicile } from '../rates/domicile.ts';
+import { fail, SalesTaxError } from '../core/errors.ts';
+import { withChosenDomicile } from '../rates/domicile.ts';
+import { findLouisianaDomicile, getLouisianaParish } from '../rates/lookup.ts';
 import { mergePurchasesIdempotent, mergeSalesIdempotent } from '../store/idempotent.ts';
 import { mergeIntakeDefaults } from '../store/intake-defaults.ts';
 import { canonicalizeSales, parsePurchasesIntake, parseSalesIntake } from '../store/intake.ts';
@@ -27,8 +28,21 @@ function defaultsOf(dir: string, body: UiRequestBody) {
   return mergeIntakeDefaults({
     state: asString(body['state']),
     parish: asString(body['parish']),
-    domicile: asString(body['domicile']),
   }, ctx.profile);
+}
+
+function chosenOf(body: UiRequestBody): { parish?: string; domicile?: string } {
+  return {
+    ...(asString(body['parish']) === '' ? {} : { parish: asString(body['parish']) }),
+    ...(asString(body['domicile']) === '' ? {} : { domicile: asString(body['domicile']) }),
+  };
+}
+
+function applyChosen<T extends { parish?: string; domicileCode?: string; destinationState?: string }>(
+  rows: readonly T[],
+  chosen: { parish?: string; domicile?: string },
+): T[] {
+  return rows.map((row) => withChosenDomicile(row, chosen));
 }
 
 function requireImportText(salesText: string, purchasesText: string): void {
@@ -44,17 +58,15 @@ export function mergeUiIntake(dir: string, body: UiRequestBody): UiIntakeResult 
   const salesText = asString(body['salesText']);
   const purchasesText = asString(body['purchasesText']);
   const defaults = defaultsOf(dir, body);
-  store.sales = canonicalizeSales(store.sales).map((sale) => withDefaultDomicile(sale));
-  store.purchases = store.purchases.map((row) => withDefaultDomicile(row));
+  const chosen = chosenOf(body);
+  store.sales = applyChosen(canonicalizeSales(store.sales), chosen);
+  store.purchases = applyChosen(store.purchases, chosen);
   const sales = salesText === ''
     ? { rows: store.sales, counts: { imported: 0, skipped: 0 } }
-    : mergeSalesIdempotent(store.sales, parseSalesIntake(salesText, defaults).map((sale) => withDefaultDomicile(sale)));
+    : mergeSalesIdempotent(store.sales, applyChosen(parseSalesIntake(salesText, defaults), chosen));
   const purchases = purchasesText === ''
     ? { rows: store.purchases, counts: { imported: 0, skipped: 0 } }
-    : mergePurchasesIdempotent(
-      store.purchases,
-      parsePurchasesIntake(purchasesText, defaults).map((row) => withDefaultDomicile(row)),
-    );
+    : mergePurchasesIdempotent(store.purchases, applyChosen(parsePurchasesIntake(purchasesText, defaults), chosen));
   store.sales = sales.rows;
   store.purchases = purchases.rows;
   saveClientStore(ctx.storeDir, store);
@@ -72,23 +84,37 @@ export function importUiIntake(dir: string, body: UiRequestBody): UiIntakeResult
   return mergeUiIntake(dir, body);
 }
 
-function saleView(row: { saleId: string; date: string; destinationState: string; parish?: string; amountCents: number; exemptSalesCents?: number }) {
+function locationName(parish: string | undefined, code: string | undefined): string {
+  if (parish === undefined || code === undefined || parish.trim() === '') return '';
+  try {
+    return findLouisianaDomicile(getLouisianaParish(parish), code)?.name ?? '';
+  } catch (err) {
+    if (err instanceof SalesTaxError) return '';
+    throw err;
+  }
+}
+
+function saleView(row: { saleId: string; date: string; destinationState: string; parish?: string; domicileCode?: string; amountCents: number; exemptSalesCents?: number }) {
   return {
     saleId: row.saleId,
     date: row.date,
     state: row.destinationState,
     parish: row.parish ?? '',
+    domicileCode: row.domicileCode ?? '',
+    domicileName: locationName(row.parish, row.domicileCode),
     amountCents: row.amountCents,
     exemptSalesCents: row.exemptSalesCents ?? 0,
   };
 }
 
-function purchaseView(row: { purchaseId: string; date: string; destinationState: string; parish?: string; amountCents: number; taxPaidCents: number }) {
+function purchaseView(row: { purchaseId: string; date: string; destinationState: string; parish?: string; domicileCode?: string; amountCents: number; taxPaidCents: number }) {
   return {
     purchaseId: row.purchaseId,
     date: row.date,
     state: row.destinationState,
     parish: row.parish ?? '',
+    domicileCode: row.domicileCode ?? '',
+    domicileName: locationName(row.parish, row.domicileCode),
     amountCents: row.amountCents,
     taxPaidCents: row.taxPaidCents,
   };

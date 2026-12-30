@@ -72,7 +72,7 @@ function salesStore(): Record<string, unknown> {
     registrations: [],
     certificates: [],
     sales: [{
-      saleId: 'S1', date: '2026-06-15', destinationState: 'LA', parish: 'calcasieu', amountCents: 3_050_000,
+      saleId: 'S1', date: '2026-06-15', destinationState: 'LA', parish: 'calcasieu', domicileCode: '1008', amountCents: 3_050_000,
     }],
     purchases: [],
     nexusHistory: [],
@@ -189,7 +189,7 @@ describe('fresh-buyer UI PII, address, and dollar display', () => {
           body: JSON.stringify({
             year: 2026, period: 6, frequency: 'monthly', state: 'LA',
             salesText: JSON.stringify([{
-              saleId: 'S1', date: '2026-06-15', destinationState: 'LA', parish: 'calcasieu', amountCents: 3_050_000,
+              saleId: 'S1', date: '2026-06-15', destinationState: 'LA', parish: 'calcasieu', domicile: '1008', amountCents: 3_050_000,
             }]),
           }),
         });

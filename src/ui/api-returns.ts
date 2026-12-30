@@ -1,6 +1,7 @@
 /** Return prep, save, list, GL remittance, and JSON/CSV export handlers. */
 import { exportGlRemittance, exportGlSalesInvoice, exportGlUseTaxAccrual } from '../bridge/gl.ts';
 import { fail, safeUpper } from '../core/errors.ts';
+import { findLouisianaDomicile, getLouisianaParish } from '../rates/lookup.ts';
 import { listSavedReturns, periodBounds, prepareReturn, saveDraftReturn, toParishEfileWorksheet, worksheetToCsv } from '../returns/index.ts';
 import type { FilingFrequency } from '../store/types.ts';
 import { loadClientStore } from '../store/vault.ts';
@@ -70,13 +71,24 @@ function requirePeriodActivity(store: ReturnType<typeof ensureUiStore>['store'],
   }
 }
 
+function namedSchedule(worksheet: ReturnType<typeof prepareReturn>) {
+  return {
+    ...worksheet,
+    parishSchedule: worksheet.parishSchedule.map((row) => ({
+      ...row,
+      domicileName: findLouisianaDomicile(getLouisianaParish(row.parish), row.domicileCode)?.name ?? '',
+    })),
+  };
+}
+
 /** Prepares a period return, parish e-file, and balanced GL journals. */
 export function prepReturnPayload(dir: string, body: UiRequestBody): unknown {
   mergeUiIntake(dir, body);
   const { ctx, worksheet, bounds } = prepared(dir, body);
+  const named = namedSchedule(worksheet);
   return {
-    r1029: worksheet,
-    parishEfile: worksheet.state === 'LA' ? toParishEfileWorksheet(worksheet) : null,
+    r1029: named,
+    parishEfile: named.state === 'LA' ? toParishEfileWorksheet(named) : null,
     ...journalsFor(ctx, worksheet, bounds.end),
     csv: worksheetToCsv(worksheet),
     json: worksheet,
