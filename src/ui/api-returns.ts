@@ -8,6 +8,8 @@ import type { UiRequestBody } from './http.ts';
 import { mergeUiIntake } from './ui-intake.ts';
 import { ensureUiStore } from './workspace.ts';
 
+export { importUiIntake, listSalesPayload } from './ui-intake.ts';
+
 function asString(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() !== '' ? value : fallback;
 }

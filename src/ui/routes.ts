@@ -6,8 +6,7 @@ import { addCertPayload, listCertsPayload, verifyCertPayload } from './api-certs
 import { nexusPayload } from './api-nexus.ts';
 import { rateLookupPayload } from './api-rates.ts';
 import { readProfilePayload, writeProfilePayload } from './api-profile.ts';
-import { listReturnsPayload, prepReturnPayload, saveReturnPayload } from './api-returns.ts';
-import { importUiIntake, listSalesPayload } from './ui-intake.ts';
+import { importUiIntake, listReturnsPayload, listSalesPayload, prepReturnPayload, saveReturnPayload } from './api-returns.ts';
 import { activateLicensePayload, checkUpdatePayload, licenseStatusPayload, whatsNewPayload } from './api-updates.ts';
 import {
   HTTP_BAD_REQUEST,
