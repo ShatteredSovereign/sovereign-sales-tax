@@ -1,13 +1,11 @@
-/** Return prep, GL remittance, and JSON/CSV export handlers. */
+/** Return prep, save, list, GL remittance, and JSON/CSV export handlers. */
 import { exportGlRemittance, exportGlSalesInvoice, exportGlUseTaxAccrual } from '../bridge/gl.ts';
-import { safeUpper } from '../core/errors.ts';
-import { withDefaultDomicile } from '../rates/domicile.ts';
-import { periodBounds, prepareReturn, toParishEfileWorksheet, worksheetToCsv } from '../returns/index.ts';
-import { mergeIntakeDefaults } from '../store/intake-defaults.ts';
-import { canonicalizeSales, parsePurchasesIntake, parseSalesIntake } from '../store/intake.ts';
+import { fail, safeUpper } from '../core/errors.ts';
+import { listSavedReturns, periodBounds, prepareReturn, saveDraftReturn, toParishEfileWorksheet, worksheetToCsv } from '../returns/index.ts';
 import type { FilingFrequency } from '../store/types.ts';
-import { loadClientStore, saveClientStore } from '../store/vault.ts';
+import { loadClientStore } from '../store/vault.ts';
 import type { UiRequestBody } from './http.ts';
+import { mergeUiIntake } from './ui-intake.ts';
 import { ensureUiStore } from './workspace.ts';
 
 function asString(value: unknown, fallback: string): string {
@@ -23,22 +21,6 @@ function asInt(raw: unknown, fallback: number): number {
   if (typeof raw === 'number' && Number.isInteger(raw)) return raw;
   if (typeof raw === 'string' && /^-?\d+$/.test(raw)) return Number(raw);
   return fallback;
-}
-
-function mergeIntake(dir: string, body: UiRequestBody): void {
-  const ctx = ensureUiStore(dir);
-  const store = loadClientStore(ctx.storeDir, ctx.store.clientId);
-  const salesText = asString(body['salesText'], '');
-  const purchasesText = asString(body['purchasesText'], '');
-  const defaults = mergeIntakeDefaults({
-    state: asString(body['state'], ''),
-    parish: asString(body['parish'], ''),
-    domicile: asString(body['domicile'], ''),
-  }, ctx.profile);
-  store.sales = canonicalizeSales(store.sales).map((sale) => withDefaultDomicile(sale));
-  if (salesText !== '') store.sales = parseSalesIntake(salesText, defaults).map((sale) => withDefaultDomicile(sale));
-  if (purchasesText !== '') store.purchases = parsePurchasesIntake(purchasesText, defaults).map((row) => withDefaultDomicile(row));
-  saveClientStore(ctx.storeDir, store);
 }
 
 function journalsFor(ctx: ReturnType<typeof ensureUiStore>, worksheet: ReturnType<typeof prepareReturn>, date: string) {
@@ -60,13 +42,12 @@ function journalsFor(ctx: ReturnType<typeof ensureUiStore>, worksheet: ReturnTyp
   };
 }
 
-/** Prepares a period return, parish e-file, and balanced GL journals. */
-export function prepReturnPayload(dir: string, body: UiRequestBody): unknown {
-  mergeIntake(dir, body);
+function prepared(dir: string, body: UiRequestBody) {
   const ctx = ensureUiStore(dir);
   const frequency = asFrequency(body['frequency']);
   const year = asInt(body['year'], ctx.store.taxYear);
   const bounds = periodBounds(year, frequency, asInt(body['period'], 1));
+  requirePeriodActivity(ctx.store, bounds.start, bounds.end);
   const worksheet = prepareReturn({
     store: ctx.store,
     periodKey: bounds.periodKey,
@@ -76,11 +57,45 @@ export function prepReturnPayload(dir: string, body: UiRequestBody): unknown {
     periodStart: bounds.start,
     periodEnd: bounds.end,
   });
+  return { ctx, worksheet, bounds };
+}
+
+function requirePeriodActivity(store: ReturnType<typeof ensureUiStore>['store'], start: string, end: string): void {
+  const sales = store.sales.some((row) => row.date >= start && row.date <= end);
+  const purchases = store.purchases.some((row) => row.date >= start && row.date <= end);
+  if (!sales && !purchases) {
+    fail('INVALID_INPUT', 'Import sales or purchases for this period before preparing a return.');
+  }
+}
+
+/** Prepares a period return, parish e-file, and balanced GL journals. */
+export function prepReturnPayload(dir: string, body: UiRequestBody): unknown {
+  mergeUiIntake(dir, body);
+  const { ctx, worksheet, bounds } = prepared(dir, body);
   return {
     r1029: worksheet,
     parishEfile: worksheet.state === 'LA' ? toParishEfileWorksheet(worksheet) : null,
     ...journalsFor(ctx, worksheet, bounds.end),
     csv: worksheetToCsv(worksheet),
     json: worksheet,
+    savedReturns: listSavedReturns(ctx.store),
   };
+}
+
+/** Recomputes the period return and saves it as a draft on the client file. */
+export function saveReturnPayload(dir: string, body: UiRequestBody): unknown {
+  const payload = prepReturnPayload(dir, body) as { r1029: ReturnType<typeof prepareReturn> };
+  const ctx = ensureUiStore(dir);
+  const store = loadClientStore(ctx.storeDir, ctx.store.clientId);
+  const savedAt = typeof body['savedAt'] === 'string' && body['savedAt'].trim() !== ''
+    ? body['savedAt']
+    : new Date().toISOString();
+  const saved = saveDraftReturn({ dir: ctx.storeDir, store, worksheet: payload.r1029, savedAt });
+  return { ...payload, saved, savedReturns: listSavedReturns(loadClientStore(ctx.storeDir, ctx.store.clientId)) };
+}
+
+/** Lists saved draft and filed returns for the active client. */
+export function listReturnsPayload(dir: string): unknown {
+  const ctx = ensureUiStore(dir);
+  return { savedReturns: listSavedReturns(ctx.store) };
 }

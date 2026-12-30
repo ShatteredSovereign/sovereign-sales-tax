@@ -7,7 +7,7 @@ export {
   readLastSeenVersion,
   shouldShowWhatsNew,
 } from './changelog/index.ts';
-export { applyRatePpm, formatCents, percentToPpm } from './core/money.ts';
+export { applyRatePpm, formatCents, percentToPpm, ppmToPercent } from './core/money.ts';
 export { computeLineTaxCents, listLouisianaParishes, listStateRates, resolveRate } from './rates/index.ts';
 export { evaluateNexus, evaluateNexusState, inclusionFor, NEXUS_STATUS_ALIASES } from './nexus/index.ts';
 export { evaluateExemption } from './certificates/index.ts';

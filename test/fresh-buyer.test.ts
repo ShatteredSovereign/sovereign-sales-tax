@@ -184,7 +184,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
         assert.equal(requestMethod({}), 'GET');
         assert.equal(requestMethod({ method: '  ' }), 'GET');
         const html = await (await fetch(url)).text();
-        for (const tab of ['Company &amp; Nexus', 'Rate Lookup', 'Exemption Certificates', 'Return Prep &amp; GL', 'License &amp; Updates']) {
+        for (const tab of ['Company &amp; Nexus', 'Rate Lookup', 'Exemption Certificates', 'Prepare return', 'License &amp; Updates']) {
           assert.match(html, new RegExp(tab));
         }
         for (const panel of ['panel-company', 'panel-rates', 'panel-certs', 'panel-returns', 'panel-license']) {
@@ -205,7 +205,7 @@ describe('fresh-buyer P0/P1 blockers', () => {
         if (dom !== undefined) {
           for (const needle of [
             'Company &amp; Nexus Setup', 'Rate Lookup', 'Exemption Certificates',
-            'Return Prep &amp; GL Remittance', 'License &amp; Updates',
+            'Prepare return', 'License &amp; Updates',
             '50-state nexus tracker', 'Look up rate', 'Add certificate', 'Prepare return',
             'Licenses are checked on this computer.',
           ]) {

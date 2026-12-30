@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug fixes
 
+- Show Rate Lookup results as percentages (`10.75%`) instead of raw parts-per-million, format UI money as dollars, and replace remaining sales-tax jargon such as domicile codes and certificate diagnostic codes.
+- Let a CPA import sales or purchases from a spreadsheet, compute tax, prepare a Louisiana parish return, and save the draft entirely in `sst ui`.
 - Preserve imported `certificateId`, `exemptionReason`, `customerId`, and `purchasePurpose` on sales rows, match them against the exemption certificate vault, and apply CSV `exempt_sales` so taxable sales equal gross minus exempt in integer cents.
 - Make `sst return-prep`, `sst nexus`, and sales/purchase import idempotent: re-importing the same file skips duplicate rows by content hash and file fingerprint and reports the skipped count.
 - Compute `--late` statutory penalties in integer cents for Texas (Tax Code §151.703, 5% / 10%), Louisiana R-1029 (La. R.S. 47:1602), and other supported states, including GL remittance.

@@ -346,9 +346,9 @@ describe('sst license CLI and UI', () => {
       const js = await (await fetch(new URL('/app.js', ui.url), { headers: { host: new URL(ui.url).host } })).text();
       assert.match(js, /\/api\/license/);
       assert.match(js, /await renderLicense\(\)/);
-      assert.match(js, /Key fingerprint/);
-      assert.equal(licenseStatusLabels().some((row) => row[1] === 'Key fingerprint'), true);
-      assert.equal(returnsPanelTitle(), 'Return Prep & GL Remittance');
+      assert.match(js, /License reference/);
+      assert.equal(licenseStatusLabels().some((row) => row[1] === 'License reference'), true);
+      assert.equal(returnsPanelTitle(), 'Prepare return');
       assert.doesNotMatch(js, /Local AI/);
     } finally {
       await ui.close();

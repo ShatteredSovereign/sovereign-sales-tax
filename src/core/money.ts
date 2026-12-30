@@ -123,3 +123,12 @@ export function percentToPpm(percent: string): number {
   const ppm = whole * 10_000 + Number(frac);
   return assertRatePpm(ppm, 'percent');
 }
+
+/** Formats integer ppm as a percent string (50000 -> "5.00%", 107500 -> "10.75%"). */
+export function ppmToPercent(ratePpm: number): string {
+  assertRatePpm(ratePpm, 'ratePpm');
+  const whole = Math.floor(ratePpm / 10_000);
+  let frac = String(ratePpm % 10_000).padStart(4, '0');
+  while (frac.length > 2 && frac.endsWith('0')) frac = frac.slice(0, -1);
+  return `${String(whole)}.${frac}%`;
+}
